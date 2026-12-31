@@ -6,6 +6,7 @@ import { CalendarPage } from "./calendar/CalendarPage";
 import { FilesPage } from "./files/FilesPage";
 import { NotesPage } from "./notes/NotesPage";
 import { SettingsPage } from "./settings/SettingsPage";
+import { ShareReceivedPage } from "./share/ShareReceivedPage";
 
 /** Connects the sync engine to Supabase while a user is signed in. */
 function useSyncBinding() {
@@ -70,6 +71,7 @@ export function App() {
           <Route path="/files" element={<FilesPage />} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/share-received" element={<ShareReceivedPage />} />
           <Route path="*" element={<Navigate to="/notes" replace />} />
         </Routes>
       </main>

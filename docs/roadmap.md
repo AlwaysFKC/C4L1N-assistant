@@ -14,7 +14,7 @@
 - [x] Calendar: month view, day agenda, events linked to notes
 - [x] Courses and tags
 - [x] Settings: account sign-in, sync status
-- [ ] Android share target (receive files and text)
+- [x] Android share target (receive files and text); needs a test on a real phone
 - [ ] Deploy to Vercel or similar
 
 ## Later
