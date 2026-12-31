@@ -108,6 +108,11 @@ create policy owner_all on public.events for all to authenticated
 create policy owner_all on public.files for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+-- Explicit grants so the API works whether or not the project auto-exposes new tables.
+-- Only signed-in users get access; row level security still limits them to their own rows.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.courses, public.notes, public.events, public.files to authenticated;
+
 -- Private bucket for file contents. Objects live under "<user id>/<file id>".
 insert into storage.buckets (id, name, public)
 values ('files', 'files', false)
