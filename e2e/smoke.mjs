@@ -119,9 +119,9 @@ try {
     await page.getByRole("button", { name: "Cancel" }).click();
   });
 
-  await step("the assistant answers from shortcuts and typed questions", async () => {
-    await page.getByRole("button", { name: "Open assistant" }).click();
-    const dialog = page.getByRole("dialog", { name: "Assistant" });
+  await step("CALIN answers from shortcuts and typed questions", async () => {
+    await page.getByRole("button", { name: "Open CALIN" }).click();
+    const dialog = page.getByRole("dialog", { name: "CALIN" });
     await dialog.getByText(/Good (morning|afternoon|evening)!/).waitFor();
     await dialog.getByRole("button", { name: "My summary" }).click();
     await dialog.getByText(/Notes: 1 \(0 pinned\)\. Files: 1\. Courses: 1\./).waitFor();
@@ -131,7 +131,7 @@ try {
     await dialog.getByLabel("Ask something…").fill("asdf qwerty");
     await dialog.getByRole("button", { name: "Send" }).click();
     await dialog.getByText(/I don.t know that one/).waitFor();
-    await dialog.getByRole("button", { name: "Close assistant" }).first().click();
+    await dialog.getByRole("button", { name: "Close CALIN" }).first().click();
     await dialog.waitFor({ state: "detached" });
   });
 

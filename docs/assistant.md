@@ -1,6 +1,6 @@
-# Assistant
+# CALIN (the assistant)
 
-A small helper in the corner of the app. It gives ready-made answers; it does not use AI and makes
+CALIN is a small helper in the corner of the app. It gives ready-made answers; it does not use AI and makes
 no network requests, so it works offline and sends nothing anywhere.
 
 ## How it works
