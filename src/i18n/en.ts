@@ -5,6 +5,8 @@ export const en = {
   "nav.files": "Files",
   "nav.calendar": "Calendar",
   "nav.settings": "Settings",
+  "nav.folders": "Folders",
+  "nav.noFolders": "Add courses in Settings to organize notes into folders.",
 
   "sync.local-only": "Local only",
   "sync.idle": "Synced",
@@ -25,7 +27,12 @@ export const en = {
   "common.title": "Title",
 
   "notes.search": "Search notes",
-  "notes.new": "New",
+  "notes.new": "New note",
+  "notes.all": "All notes",
+  "notes.pinnedHeading": "Pinned",
+  "notes.othersHeading": "Notes",
+  "notes.allFolders": "All",
+  "notes.folderNotes": "{n} notes",
   "notes.untitled": "Untitled",
   "notes.noContent": "No content",
   "notes.empty": "No notes yet. Tap New to write one.",

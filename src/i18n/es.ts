@@ -7,6 +7,8 @@ export const es: Record<Key, string> = {
   "nav.files": "Archivos",
   "nav.calendar": "Calendario",
   "nav.settings": "Ajustes",
+  "nav.folders": "Carpetas",
+  "nav.noFolders": "Añade materias en Ajustes para organizar las notas en carpetas.",
 
   "sync.local-only": "Solo local",
   "sync.idle": "Sincronizado",
@@ -27,7 +29,12 @@ export const es: Record<Key, string> = {
   "common.title": "Título",
 
   "notes.search": "Buscar notas",
-  "notes.new": "Nueva",
+  "notes.new": "Nueva nota",
+  "notes.all": "Todas las notas",
+  "notes.pinnedHeading": "Fijadas",
+  "notes.othersHeading": "Notas",
+  "notes.allFolders": "Todas",
+  "notes.folderNotes": "{n} notas",
   "notes.untitled": "Sin título",
   "notes.noContent": "Sin contenido",
   "notes.empty": "Aún no hay notas. Toca Nueva para escribir una.",

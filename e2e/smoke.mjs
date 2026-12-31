@@ -53,11 +53,12 @@ try {
   });
 
   await step("creates a note and keeps it after reload", async () => {
-    await page.getByRole("button", { name: "New", exact: true }).click();
+    await page.getByRole("button", { name: /New note/ }).click();
     await page.getByPlaceholder("Title").fill("Physics class");
     await page.getByPlaceholder("Write in Markdown…").fill("# Kinematics\n\nv = d / t");
     await page.waitForTimeout(700); // debounce
     await page.reload();
+    await page.getByRole("button", { name: "← Notes" }).click();
     await page.getByRole("button", { name: /Physics class/ }).waitFor();
   });
 
@@ -68,6 +69,7 @@ try {
   });
 
   await step("searches notes", async () => {
+    await page.getByRole("button", { name: "← Notes" }).click();
     await page.getByLabel("Search notes").fill("zzz-nothing");
     await page.getByText("No notes yet").waitFor();
     await page.getByLabel("Search notes").fill("physics");

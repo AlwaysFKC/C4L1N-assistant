@@ -1,11 +1,13 @@
 import { useEffect } from "react";
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { Link, NavLink, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { useT } from "../i18n";
 import type { Key } from "../i18n/en";
 import { SupabaseAdapter } from "../sync/supabase";
 import { useApp, useSession, useSyncState } from "./app-context";
 import { CalendarPage } from "./calendar/CalendarPage";
+import { Icon, type IconName } from "./icons";
 import { FilesPage } from "./files/FilesPage";
+import { useCourses, useFolderCounts } from "./hooks";
 import { NotesPage } from "./notes/NotesPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import { ShareReceivedPage } from "./share/ShareReceivedPage";
@@ -41,22 +43,61 @@ function useSyncBinding() {
   }, [engine, supabase, userId]);
 }
 
-function SyncBadge() {
-  const s = useSyncState();
+const NAV: { to: string; label: Key; icon: IconName }[] = [
+  { to: "/notes", label: "nav.notes", icon: "notes" },
+  { to: "/files", label: "nav.files", icon: "files" },
+  { to: "/calendar", label: "nav.calendar", icon: "calendar" },
+  { to: "/settings", label: "nav.settings", icon: "settings" },
+];
+
+/** Courses shown as folders. Each one filters the notes page. Hidden on phones. */
+function Folders() {
   const t = useT();
+  const courses = useCourses();
+  const counts = useFolderCounts();
+  const [params] = useSearchParams();
+  const active = params.get("folder");
   return (
-    <span className={`badge badge-${s.status}`} title={s.error ?? undefined}>
-      {t(`sync.${s.status}`)}
-    </span>
+    <div className="side-folders">
+      <div className="side-heading">{t("nav.folders")}</div>
+      {courses.map((c) => (
+        <Link
+          key={c.id}
+          to={`/notes?folder=${c.id}`}
+          className={active === c.id ? "folder active" : "folder"}
+          title={t("notes.folderNotes", { n: counts.byCourse.get(c.id) ?? 0 })}
+        >
+          <span className="swatch" style={{ background: c.color }} />
+          <span className="truncate">{c.name}</span>
+          <span className="count">{counts.byCourse.get(c.id) ?? 0}</span>
+        </Link>
+      ))}
+      {courses.length === 0 && <p className="side-hint">{t("nav.noFolders")}</p>}
+    </div>
   );
 }
 
-const NAV: { to: string; label: Key; icon: string }[] = [
-  { to: "/notes", label: "nav.notes", icon: "📝" },
-  { to: "/files", label: "nav.files", icon: "📁" },
-  { to: "/calendar", label: "nav.calendar", icon: "📅" },
-  { to: "/settings", label: "nav.settings", icon: "⚙️" },
-];
+function AccountChip() {
+  const t = useT();
+  const { session } = useSession();
+  const s = useSyncState();
+  const email = session?.user.email ?? null;
+  return (
+    <div className="account">
+      <span className="avatar" aria-hidden="true">
+        {email ? email[0]!.toUpperCase() : "•"}
+      </span>
+      <span className="account-text">
+        <span className="truncate">{email ?? t("sync.local-only")}</span>
+        {email && (
+          <small className={`status status-${s.status}`} title={s.error ?? undefined}>
+            {t(`sync.${s.status}`)}
+          </small>
+        )}
+      </span>
+    </div>
+  );
+}
 
 export function App() {
   useSyncBinding();
@@ -67,12 +108,13 @@ export function App() {
         <div className="brand">C4L1N</div>
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
-            <span aria-hidden="true">{n.icon}</span>
+            <Icon name={n.icon} />
             <span>{t(n.label)}</span>
           </NavLink>
         ))}
+        <Folders />
         <div className="nav-spacer" />
-        <SyncBadge />
+        <AccountChip />
       </nav>
       <main className="main">
         <Routes>

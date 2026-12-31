@@ -73,7 +73,7 @@ try {
 
   await step("device A writes a note", async () => {
     await A.page.getByRole("link", { name: /Notes/ }).click();
-    await A.page.getByRole("button", { name: "New", exact: true }).click();
+    await A.page.getByRole("button", { name: /New note/ }).click();
     await A.page.getByPlaceholder("Title").fill("Synced note");
     await A.page.getByPlaceholder("Write in Markdown…").fill("written on device A");
     await A.page.waitForTimeout(800);
@@ -97,7 +97,12 @@ try {
   await step("an edit on B reaches A", async () => {
     await B.page.getByPlaceholder("Title").fill("Edited on B");
     await B.page.waitForTimeout(800);
-    await A.page.getByRole("button", { name: /Edited on B/ }).waitFor({ timeout: WAIT });
+    // Device A still has the note open, so the new title shows in its editor.
+    await A.page.waitForFunction(
+      () => [...document.querySelectorAll("input")].some((i) => i.value === "Edited on B"),
+      null,
+      { timeout: WAIT },
+    );
   });
 
   await step("a file uploaded on A can be opened on B", async () => {

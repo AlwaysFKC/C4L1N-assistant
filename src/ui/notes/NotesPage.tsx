@@ -1,16 +1,16 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import type { Note } from "../../core/types";
-import { useT } from "../../i18n";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import type { Course, Note } from "../../core/types";
+import { useI18n, useT } from "../../i18n";
 import { useApp } from "../app-context";
-import { useCourses } from "../hooks";
+import { useCourses, useFolderCounts } from "../hooks";
 
 // The Markdown renderer is large, so it loads only when a preview is opened.
 const Markdown = lazy(() => import("react-markdown"));
 
 function preview(body: string): string {
-  return body.replace(/[#*_`>\-\[\]]/g, "").replace(/\s+/g, " ").trim().slice(0, 90);
+  return body.replace(/[#*_`>\-\[\]]/g, "").replace(/\s+/g, " ").trim().slice(0, 140);
 }
 
 function NoteEditor({ note }: { note: Note }) {
@@ -134,88 +134,122 @@ function NoteEditor({ note }: { note: Note }) {
   );
 }
 
+function NoteCard({ note, course, pinned, onOpen }: { note: Note; course: Course | undefined; pinned: boolean; onOpen: () => void }) {
+  const t = useT();
+  const { locale } = useI18n();
+  const style = course ? ({ "--tone": course.color } as CSSProperties) : undefined;
+  return (
+    <button className={pinned ? "note-card pinned" : "note-card"} style={style} onClick={onOpen}>
+      <strong className="note-title">{note.title || t("notes.untitled")}</strong>
+      <span className="note-text">{preview(note.body) || t("notes.noContent")}</span>
+      <span className="note-foot">
+        <span className="tags">
+          {note.tags.slice(0, 3).map((tag) => (
+            <span key={tag} className="tag">
+              #{tag}
+            </span>
+          ))}
+        </span>
+        <time>{new Date(note.updatedAt).toLocaleDateString(locale, { day: "numeric", month: "short" })}</time>
+      </span>
+    </button>
+  );
+}
+
 export function NotesPage() {
   const { db, store } = useApp();
   const t = useT();
   const { "*": selectedId } = useParams();
   const navigate = useNavigate();
   const courses = useCourses();
+  const counts = useFolderCounts();
+  const [params, setParams] = useSearchParams();
+  const folder = params.get("folder") ?? "";
   const [query, setQuery] = useState("");
-  const [courseFilter, setCourseFilter] = useState("");
 
   const notes = useLiveQuery(() => db.notes.filter((n) => n.deletedAt === null).toArray(), [db], []);
-  const selected = useLiveQuery(
-    async () => (selectedId ? db.notes.get(selectedId) : undefined),
-    [db, selectedId],
-  );
+  // undefined while loading, null when the note does not exist.
+  const selected = useLiveQuery(async () => (selectedId ? ((await db.notes.get(selectedId)) ?? null) : null), [db, selectedId]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return notes
-      .filter((n) => !courseFilter || n.courseId === courseFilter)
+      .filter((n) => !folder || n.courseId === folder)
       .filter(
         (n) =>
           !q ||
           n.title.toLowerCase().includes(q) ||
           n.body.toLowerCase().includes(q) ||
-          n.tags.some((t) => t.toLowerCase().includes(q)),
+          n.tags.some((tag) => tag.toLowerCase().includes(q)),
       )
-      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
-  }, [notes, query, courseFilter]);
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }, [notes, query, folder]);
+
+  const courseOf = (n: Note) => courses.find((c) => c.id === n.courseId);
+  const pinned = shown.filter((n) => n.pinned);
+  const others = shown.filter((n) => !n.pinned);
+  const folderName = courses.find((c) => c.id === folder)?.name;
 
   const create = async () => {
-    const n = await store.create("notes", {
-      title: "",
-      body: "",
-      courseId: courseFilter || null,
-      tags: [],
-      pinned: false,
-    });
+    const n = await store.create("notes", { title: "", body: "", courseId: folder || null, tags: [], pinned: false });
     navigate(`/notes/${n.id}`);
   };
 
-  const editing = selected && selected.deletedAt === null ? selected : null;
+  if (selectedId) {
+    if (selected === undefined) return null;
+    if (selected === null || selected.deletedAt !== null) return <div className="empty">{t("notes.select")}</div>;
+    return <NoteEditor key={selected.id} note={selected} />;
+  }
+
+  const setFolder = (id: string) => setParams(id ? { folder: id } : {}, { replace: true });
 
   return (
-    <div className={editing ? "split has-selection" : "split"}>
-      <section className="list-pane">
-        <div className="toolbar">
-          <input
-            type="search"
-            placeholder={t("notes.search")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label={t("notes.search")}
-          />
-          <select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} aria-label={t("notes.filterByCourse")}>
-            <option value="">{t("common.allCourses")}</option>
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          <button className="primary" onClick={() => void create()}>
-            {t("notes.new")}
+    <div className="notes-page">
+      <header className="page-head">
+        <h1>{folderName ?? t("notes.all")}</h1>
+        <input
+          type="search"
+          placeholder={t("notes.search")}
+          aria-label={t("notes.search")}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <button className="primary" onClick={() => void create()}>
+          + {t("notes.new")}
+        </button>
+      </header>
+
+      <div className="chips" role="group" aria-label={t("notes.filterByCourse")}>
+        <button className={folder ? "chip" : "chip active"} onClick={() => setFolder("")}>
+          {t("notes.allFolders")} <span className="count">{counts.total}</span>
+        </button>
+        {courses.map((c) => (
+          <button key={c.id} className={folder === c.id ? "chip active" : "chip"} onClick={() => setFolder(c.id)}>
+            <span className="swatch" style={{ background: c.color }} />
+            {c.name} <span className="count">{counts.byCourse.get(c.id) ?? 0}</span>
           </button>
-        </div>
-        <ul className="list">
-          {shown.map((n) => (
-            <li key={n.id}>
-              <button className={n.id === selectedId ? "row active" : "row"} onClick={() => navigate(`/notes/${n.id}`)}>
-                <strong>
-                  {n.pinned ? "📌 " : ""}
-                  {n.title || t("notes.untitled")}
-                </strong>
-                <small>{preview(n.body) || t("notes.noContent")}</small>
-              </button>
-            </li>
+        ))}
+      </div>
+
+      {pinned.length > 0 && (
+        <section>
+          <h2 className="section-title">{t("notes.pinnedHeading")}</h2>
+          <div className="note-grid">
+            {pinned.map((n) => (
+              <NoteCard key={n.id} note={n} course={courseOf(n)} pinned onOpen={() => navigate(`/notes/${n.id}`)} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section>
+        {pinned.length > 0 && others.length > 0 && <h2 className="section-title">{t("notes.othersHeading")}</h2>}
+        <div className="note-grid">
+          {others.map((n) => (
+            <NoteCard key={n.id} note={n} course={courseOf(n)} pinned={false} onOpen={() => navigate(`/notes/${n.id}`)} />
           ))}
-          {shown.length === 0 && <li className="empty">{t("notes.empty")}</li>}
-        </ul>
-      </section>
-      <section className="detail-pane">
-        {editing ? <NoteEditor key={editing.id} note={editing} /> : <div className="empty">{t("notes.select")}</div>}
+        </div>
+        {shown.length === 0 && <p className="empty">{t("notes.empty")}</p>}
       </section>
     </div>
   );

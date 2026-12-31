@@ -220,7 +220,7 @@ export function CalendarPage() {
     [],
   );
   const courses = useCourses();
-  const colorOf = (id: string | null) => courses.find((c) => c.id === id)?.color ?? "#38bdf8";
+  const colorOf = (id: string | null) => courses.find((c) => c.id === id)?.color ?? "#d4a24c";
 
   const move = (delta: number) =>
     setCursor((c) => {
