@@ -21,3 +21,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm e2e
+        env:
+          E2E_CHANNEL: chrome

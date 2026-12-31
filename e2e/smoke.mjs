@@ -1,0 +1,138 @@
+// End-to-end smoke test of the offline flows. Run with: pnpm e2e
+// Needs Microsoft Edge or Chrome installed. Builds nothing: run `pnpm build` first.
+import { spawn } from "node:child_process";
+import { chromium } from "playwright-core";
+
+const PORT = 4173;
+const BASE = `http://localhost:${PORT}`;
+const channel = process.env.E2E_CHANNEL ?? "msedge";
+
+const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", String(PORT), "--strictPort"], {
+  stdio: "ignore",
+});
+
+async function waitForServer() {
+  for (let i = 0; i < 50; i++) {
+    try {
+      if ((await fetch(BASE)).ok) return;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error("preview server did not start");
+}
+
+let failures = 0;
+async function step(name, fn) {
+  try {
+    await fn();
+    console.log(`ok   ${name}`);
+  } catch (e) {
+    failures++;
+    console.log(`FAIL ${name}\n     ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+  }
+}
+
+try {
+  await waitForServer();
+  const browser = await chromium.launch({ channel });
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, acceptDownloads: true });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+
+  await page.goto(BASE);
+
+  await step("redirects to notes", async () => {
+    await page.waitForURL("**/notes");
+  });
+
+  await step("creates a note and keeps it after reload", async () => {
+    await page.getByRole("button", { name: "New", exact: true }).click();
+    await page.getByPlaceholder("Title").fill("Physics class");
+    await page.getByPlaceholder("Write in Markdown…").fill("# Kinematics\n\nv = d / t");
+    await page.waitForTimeout(700); // debounce
+    await page.reload();
+    await page.getByRole("button", { name: /Physics class/ }).waitFor();
+  });
+
+  await step("renders Markdown preview", async () => {
+    await page.getByRole("button", { name: /Physics class/ }).click();
+    await page.getByRole("button", { name: "Preview" }).click();
+    await page.getByRole("heading", { name: "Kinematics" }).waitFor();
+  });
+
+  await step("searches notes", async () => {
+    await page.getByLabel("Search notes").fill("zzz-nothing");
+    await page.getByText("No notes yet").waitFor();
+    await page.getByLabel("Search notes").fill("physics");
+    await page.getByRole("button", { name: /Physics class/ }).waitFor();
+  });
+
+  await step("adds a course in settings", async () => {
+    await page.getByRole("link", { name: /Settings/ }).click();
+    await page.getByPlaceholder("New course").fill("Math");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByLabel("Course name").first().waitFor();
+  });
+
+  await step("uploads a text file, previews it and downloads it", async () => {
+    await page.getByRole("link", { name: /Files/ }).click();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "class-notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("hello from class"),
+    });
+    await page.locator("button.row", { hasText: "class-notes.txt" }).click();
+    await page.getByText("hello from class").waitFor();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download", exact: true }).click(),
+    ]);
+    if (download.suggestedFilename() !== "class-notes.txt") throw new Error("wrong file name");
+    await page.getByRole("button", { name: "Close" }).click();
+  });
+
+  await step("adds a calendar event on today", async () => {
+    await page.getByRole("link", { name: /Calendar/ }).click();
+    await page.getByRole("button", { name: "Add event" }).click();
+    await page.getByLabel("Title").fill("Exam");
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: /Exam/ }).waitFor();
+  });
+
+  await step("rejects an event that ends before it starts", async () => {
+    await page.getByRole("button", { name: "Add event" }).click();
+    await page.getByLabel("Title").fill("Broken");
+    await page.getByLabel("End").fill("2000-01-01T00:00");
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByText("The end is before the start.").waitFor();
+    await page.getByRole("button", { name: "Cancel" }).click();
+  });
+
+  await step("shows local-only status", async () => {
+    await page.getByText("Local only").first().waitFor();
+  });
+
+  await step("uses the bottom bar on a phone-sized screen", async () => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    const nav = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+    if (!nav || nav.y < 400) throw new Error(`nav is not at the bottom (y=${nav?.y})`);
+  });
+
+  await step("has no console errors", async () => {
+    if (errors.length) throw new Error(errors.join(" | "));
+  });
+
+  await browser.close();
+} finally {
+  server.kill();
+}
+
+if (failures) {
+  console.log(`\n${failures} step(s) failed`);
+  process.exit(1);
+}
+console.log("\nAll steps passed");

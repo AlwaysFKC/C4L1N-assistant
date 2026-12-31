@@ -34,8 +34,9 @@ Requirements: Node 22+ and pnpm 9.
 ```
 pnpm install
 pnpm dev          # http://localhost:5173
-pnpm test
+pnpm test         # unit and property tests
 pnpm build
+pnpm e2e           # browser smoke test; run after build, needs Edge or Chrome
 ```
 
 Without configuration the app runs in local-only mode. To enable sync, follow
