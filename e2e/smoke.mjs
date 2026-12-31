@@ -119,6 +119,22 @@ try {
     await page.getByRole("button", { name: "Cancel" }).click();
   });
 
+  await step("the assistant answers from shortcuts and typed questions", async () => {
+    await page.getByRole("button", { name: "Open assistant" }).click();
+    const dialog = page.getByRole("dialog", { name: "Assistant" });
+    await dialog.getByText(/Good (morning|afternoon|evening)!/).waitFor();
+    await dialog.getByRole("button", { name: "My summary" }).click();
+    await dialog.getByText(/Notes: 1 \(0 pinned\)\. Files: 1\. Courses: 1\./).waitFor();
+    await dialog.getByLabel("Ask something…").fill("how do I upload a file?");
+    await dialog.getByRole("button", { name: "Send" }).click();
+    await dialog.getByText(/press Upload, or drop files/).waitFor();
+    await dialog.getByLabel("Ask something…").fill("asdf qwerty");
+    await dialog.getByRole("button", { name: "Send" }).click();
+    await dialog.getByText(/I don.t know that one/).waitFor();
+    await dialog.getByRole("button", { name: "Close assistant" }).first().click();
+    await dialog.waitFor({ state: "detached" });
+  });
+
   await step("exports .ics and re-imports it without duplicates", async () => {
     const [download] = await Promise.all([
       page.waitForEvent("download"),

@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { Course, Note } from "../../core/types";
 import { useI18n, useT } from "../../i18n";
 import { useApp } from "../app-context";
+import { useSnapshot } from "../assistant/useSnapshot";
 import { useCourses, useFolderCounts } from "../hooks";
 
 // The Markdown renderer is large, so it loads only when a preview is opened.
@@ -163,6 +164,7 @@ export function NotesPage() {
   const navigate = useNavigate();
   const courses = useCourses();
   const counts = useFolderCounts();
+  const snapshot = useSnapshot();
   const [params, setParams] = useSearchParams();
   const folder = params.get("folder") ?? "";
   const [query, setQuery] = useState("");
@@ -206,7 +208,14 @@ export function NotesPage() {
   return (
     <div className="notes-page">
       <header className="page-head">
-        <h1>{folderName ?? t("notes.all")}</h1>
+        <div className="head-title">
+          <h1>{folderName ?? t("notes.all")}</h1>
+          {snapshot && (
+            <p className="subtitle">
+              {snapshot.nextEvent ? t("assistant.subtitle", { next: snapshot.nextEvent }) : t("assistant.subtitleNone")}
+            </p>
+          )}
+        </div>
         <input
           type="search"
           placeholder={t("notes.search")}

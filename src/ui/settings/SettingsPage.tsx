@@ -4,7 +4,7 @@ import { LOCALES, useI18n, useT } from "../../i18n";
 import { useApp, useSession, useSyncState } from "../app-context";
 import { useCourses } from "../hooks";
 
-const COLORS = ["#d4a24c", "#5b8fd1", "#6aa884", "#c9695f", "#9482c8", "#c77d9e", "#c98b52"];
+const COLORS = ["#4fa3ad", "#e2644f", "#d9c7a8", "#8fb0ad", "#e5a69a", "#6b8cb5", "#c9a24c"];
 
 function Account() {
   const { supabase } = useApp();

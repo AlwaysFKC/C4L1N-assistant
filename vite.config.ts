@@ -17,8 +17,8 @@ export default defineConfig({
         name: "C4L1N",
         short_name: "C4L1N",
         description: "Notes, files and calendar that sync between your phone and your PC.",
-        theme_color: "#0f172a",
-        background_color: "#0f172a",
+        theme_color: "#0f1b24",
+        background_color: "#0f1b24",
         display: "standalone",
         start_url: "/",
         icons: [

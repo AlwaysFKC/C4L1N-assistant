@@ -18,6 +18,8 @@
 - [x] Deployed on Vercel: https://c4l1n-assistant.vercel.app
 
 ## Also done
+- [x] Assistant with ready-made answers and shortcuts
+- [x] Teal, cream and coral palette
 - [x] Realtime nudges from Supabase (instant sync on other devices)
 - [x] Backup export and restore (JSON)
 

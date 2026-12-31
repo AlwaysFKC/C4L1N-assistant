@@ -27,6 +27,7 @@ Early development. See [docs/roadmap.md](docs/roadmap.md) for what works and wha
 - Calendar with events and dates, linked to notes and courses. Import and export .ics files.
 - Works offline. Changes sync when the connection returns.
 - Installable on Android (Chrome) and Windows (Edge/Chrome). Share files to C4L1N from the Android share sheet.
+- A small assistant with ready-made answers (no AI, no network). It reads your own data to tell you about your day, counts notes and files, and explains how to write notes, upload files, sync and back up. See [docs/assistant.md](docs/assistant.md).
 - English and Spanish. Follows the browser language; change it in Settings.
 - Runs without an account in local-only mode; sign in to sync.
 

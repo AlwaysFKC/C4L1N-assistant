@@ -4,6 +4,7 @@ import { useT } from "../i18n";
 import type { Key } from "../i18n/en";
 import { SupabaseAdapter } from "../sync/supabase";
 import { useApp, useSession, useSyncState } from "./app-context";
+import { Assistant } from "./assistant/Assistant";
 import { CalendarPage } from "./calendar/CalendarPage";
 import { Icon, type IconName } from "./icons";
 import { FilesPage } from "./files/FilesPage";
@@ -127,6 +128,7 @@ export function App() {
           <Route path="*" element={<Navigate to="/notes" replace />} />
         </Routes>
       </main>
+      <Assistant />
     </div>
   );
 }

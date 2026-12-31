@@ -4,16 +4,13 @@ const DAY_MS = 86_400_000;
 
 export function startOfDay(ms: number): number {
   const d = new Date(ms);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
-/** First instant of the following day. Uses the calendar, so it is right across DST changes. */
+/** First instant of the following day. Built from the calendar date, so it is right across DST changes. */
 export function nextDay(ms: number): number {
   const d = new Date(ms);
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() + 1);
-  return d.getTime();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
 }
 
 /**
@@ -23,13 +20,8 @@ export function nextDay(ms: number): number {
 export function monthGrid(year: number, month: number): number[] {
   const first = new Date(year, month, 1);
   const offset = (first.getDay() + 6) % 7; // Monday = 0
-  const days: number[] = [];
-  const d = new Date(year, month, 1 - offset);
-  for (let i = 0; i < 42; i++) {
-    days.push(d.getTime());
-    d.setDate(d.getDate() + 1);
-  }
-  return days;
+  // Built from the calendar date each time, so a day with no midnight (a DST change) stays correct.
+  return Array.from({ length: 42 }, (_, i) => new Date(year, month, 1 - offset + i).getTime());
 }
 
 /** True if the event overlaps the day that starts at `dayStart`. */
