@@ -30,7 +30,10 @@ async function step(name, fn) {
     console.log(`ok   ${name}`);
   } catch (e) {
     failures++;
-    console.log(`FAIL ${name}\n     ${e instanceof Error ? e.message.split("\n")[0] : e}`);
+    const msg = e instanceof Error ? e.message.split("\n").slice(0, 4).join(" ") : String(e);
+    console.log(`FAIL ${name}\n     ${msg}`);
+    // Shows up as an annotation on the GitHub run, readable without logging in.
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=e2e: ${name}::${msg.replace(/[\r\n]+/g, " ")}`);
   }
 }
 
