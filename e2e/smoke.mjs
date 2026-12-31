@@ -48,11 +48,13 @@ try {
 
   await page.goto(BASE);
 
-  await step("redirects to notes", async () => {
-    await page.waitForURL("**/notes");
+  await step("opens on the Today page", async () => {
+    await page.waitForURL("**/today");
+    await page.getByRole("button", { name: "+ Add event" }).waitFor();
   });
 
   await step("creates a note and keeps it after reload", async () => {
+    await page.getByRole("link", { name: /Notes/ }).click();
     await page.getByRole("button", { name: /New note/ }).click();
     await page.getByPlaceholder("Title").fill("Physics class");
     await page.getByPlaceholder("Write in Markdown…").fill("# Kinematics\n\nv = d / t");
@@ -102,6 +104,51 @@ try {
     await page.getByRole("button", { name: "Close" }).click();
   });
 
+  await step("adds a task and completes it", async () => {
+    await page.getByRole("link", { name: /Tasks/ }).click();
+    await page.getByLabel("New task").fill("Read chapter 3");
+    await page.getByRole("button", { name: "Add task" }).click();
+    // The task moves to the Done group as soon as it is ticked, so click instead of check().
+    await page.getByRole("checkbox", { name: "Mark Read chapter 3 as done" }).click();
+    await page.getByRole("heading", { name: /^Done/ }).waitFor();
+  });
+
+  await step("shows tasks and a weekly event on the Today page", async () => {
+    await page.getByRole("link", { name: /Today/ }).click();
+    await page.getByLabel("Add a task for this day").fill("Hand in report");
+    await page.getByRole("button", { name: "Add task" }).click();
+    await page.waitForFunction(() => [...document.querySelectorAll("input.task-title")].some((i) => i.value === "Hand in report"));
+    await page.getByRole("button", { name: "+ Add event" }).click();
+    await page.getByLabel("Title", { exact: true }).fill("Weekly class");
+    await page.locator("select").filter({ has: page.locator('option[value="weekly"]') }).selectOption("weekly");
+    await page.getByRole("button", { name: "Save" }).click();
+    for (let i = 0; i < 7; i++) await page.getByRole("button", { name: "Next day" }).click();
+    await page.getByRole("button", { name: /Weekly class/ }).waitFor();
+    await page.getByRole("button", { name: "Today", exact: true }).click();
+  });
+
+  await step("checklists work in notes", async () => {
+    await page.getByRole("link", { name: /Notes/ }).click();
+    await page.getByRole("button", { name: /New note/ }).click();
+    await page.getByPlaceholder("Title").fill("Todo list");
+    await page.getByPlaceholder("Write in Markdown…").fill("- [ ] first\n- [ ] second");
+    await page.getByRole("button", { name: "Preview" }).click();
+    await page.getByRole("checkbox").first().check();
+    await page.getByRole("button", { name: "← Notes" }).click();
+    await page.locator("button.note-card", { hasText: "Todo list" }).getByText("☑ 1/2").waitFor();
+  });
+
+  await step("a deleted note can be restored from the trash", async () => {
+    await page.locator("button.note-card", { hasText: "Todo list" }).click();
+    page.once("dialog", (d) => void d.accept());
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("link", { name: /Settings/ }).click();
+    await page.getByRole("heading", { name: "Trash" }).waitFor();
+    await page.getByRole("button", { name: "Restore", exact: true }).first().click();
+    await page.getByRole("link", { name: /Notes/ }).click();
+    await page.locator("button.note-card", { hasText: "Todo list" }).waitFor();
+  });
+
   await step("adds a calendar event on today", async () => {
     await page.getByRole("link", { name: /Calendar/ }).click();
     await page.getByRole("button", { name: "Add event" }).click();
@@ -124,7 +171,7 @@ try {
     const dialog = page.getByRole("dialog", { name: "CALIN" });
     await dialog.getByText(/Good (morning|afternoon|evening)!/).waitFor();
     await dialog.getByRole("button", { name: "My summary" }).click();
-    await dialog.getByText(/Notes: 1 \(0 pinned\)\. Files: 1\. Courses: 1\./).waitFor();
+    await dialog.getByText(/Notes: 2 \(0 pinned\)\. Files: 1\. Courses: 1\. Open tasks: 1\./).waitFor();
     await dialog.getByLabel("Ask something…").fill("how do I upload a file?");
     await dialog.getByRole("button", { name: "Send" }).click();
     await dialog.getByText(/press Upload, or drop files/).waitFor();
@@ -142,7 +189,7 @@ try {
     ]);
     const path = await download.path();
     await page.locator('input[accept=".ics,text/calendar"]').setInputFiles(path);
-    await page.getByText("Imported 0 of 1 events.").waitFor();
+    await page.getByText("Imported 0 of 2 events.").waitFor();
   });
 
   await step("shows local-only status", async () => {

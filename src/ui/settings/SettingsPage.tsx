@@ -1,3 +1,4 @@
+import { useLiveQuery } from "dexie-react-hooks";
 import { useRef, useState } from "react";
 import { exportBackup, importBackup, parseBackup } from "../../core/backup";
 import { LOCALES, useI18n, useT } from "../../i18n";
@@ -206,6 +207,53 @@ function Backup() {
   );
 }
 
+const TRASH_DAYS = 30;
+
+/** Deleted notes, events and tasks from the last 30 days, with a Restore button. */
+function Trash() {
+  const { db, store } = useApp();
+  const t = useT();
+  const { locale } = useI18n();
+  const items = useLiveQuery(
+    async () => {
+      const since = Date.now() - TRASH_DAYS * 86_400_000;
+      const recent = <T extends { deletedAt: number | null }>(r: T) => r.deletedAt !== null && r.deletedAt >= since;
+      const [notes, events, tasks] = await Promise.all([
+        db.notes.filter(recent).toArray(),
+        db.events.filter(recent).toArray(),
+        db.tasks.filter(recent).toArray(),
+      ]);
+      return [
+        ...notes.map((r) => ({ table: "notes" as const, id: r.id, title: r.title, at: r.deletedAt! })),
+        ...events.map((r) => ({ table: "events" as const, id: r.id, title: r.title, at: r.deletedAt! })),
+        ...tasks.map((r) => ({ table: "tasks" as const, id: r.id, title: r.title, at: r.deletedAt! })),
+      ].sort((a, b) => b.at - a.at);
+    },
+    [db],
+    [],
+  );
+  return (
+    <section className="card">
+      <h2>{t("trash.title")}</h2>
+      <p>{t("trash.help")}</p>
+      <ul className="list">
+        {items.map((i) => (
+          <li key={`${i.table}-${i.id}`} className="file-row">
+            <div className="row">
+              <strong className="truncate">{i.title || t("notes.untitled")}</strong>
+              <small>
+                {t(`trash.kind.${i.table}`)} · {t("trash.deleted", { date: new Date(i.at).toLocaleDateString(locale) })}
+              </small>
+            </div>
+            <button onClick={() => void store.restore(i.table, i.id)}>{t("trash.restore")}</button>
+          </li>
+        ))}
+        {items.length === 0 && <li className="empty">{t("trash.empty")}</li>}
+      </ul>
+    </section>
+  );
+}
+
 function Language() {
   const { locale, setLocale, t } = useI18n();
   return (
@@ -230,6 +278,7 @@ export function SettingsPage() {
       <SyncStatus />
       <Courses />
       <Backup />
+      <Trash />
     </div>
   );
 }

@@ -130,6 +130,29 @@ try {
     await A.page.getByRole("button", { name: /Shared exam/ }).waitFor({ timeout: WAIT });
   });
 
+  await step("a task made on A can be completed on B and the change returns to A", async () => {
+    // Needs supabase/migrations/0002_tasks_and_repeat.sql to be applied.
+    await A.page.getByRole("link", { name: /Tasks/ }).click();
+    await A.page.getByLabel("New task").fill("Synced task");
+    await A.page.getByRole("button", { name: "Add task" }).click();
+    await B.page.getByRole("link", { name: /Tasks/ }).click();
+    const onB = B.page.getByRole("checkbox", { name: "Mark Synced task as done" });
+    await onB.waitFor({ timeout: WAIT });
+    await onB.click();
+    await A.page.getByRole("heading", { name: /^Done/ }).waitFor({ timeout: WAIT });
+  });
+
+  await step("a weekly event made on B shows on A next week", async () => {
+    await B.page.getByRole("link", { name: /Today/ }).click();
+    await B.page.getByRole("button", { name: "+ Add event" }).click();
+    await B.page.getByLabel("Title", { exact: true }).fill("Weekly sync class");
+    await B.page.locator("select").filter({ has: B.page.locator('option[value="weekly"]') }).selectOption("weekly");
+    await B.page.getByRole("button", { name: "Save" }).click();
+    await A.page.getByRole("link", { name: /Today/ }).click();
+    for (let i = 0; i < 7; i++) await A.page.getByRole("button", { name: "Next day" }).click();
+    await A.page.getByRole("button", { name: /Weekly sync class/ }).waitFor({ timeout: WAIT });
+  });
+
   await step("a note deleted on A disappears from B", async () => {
     await A.page.getByRole("link", { name: /Notes/ }).click();
     await A.page.getByRole("button", { name: /Edited on B/ }).click();

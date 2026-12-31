@@ -8,8 +8,12 @@ export interface Snapshot {
   pinned: number;
   files: number;
   courses: number;
-  /** Events that overlap today. */
+  /** Events that overlap today and have not ended. */
   todayEvents: number;
+  /** Tasks that are not done. */
+  tasksOpen: number;
+  /** Open tasks due today or overdue. */
+  tasksToday: number;
   /** Already formatted for display, for example "Exam, Tue 9:00 AM". Null if nothing is coming up. */
   nextEvent: string | null;
   signedIn: boolean;
@@ -22,6 +26,7 @@ export type Intent =
   | "today"
   | "next"
   | "summary"
+  | "tasks"
   | "newNote"
   | "upload"
   | "calendar"
@@ -57,6 +62,7 @@ const KEYWORDS: Record<Exclude<Intent, "unknown">, string[]> = {
   today: ["today", "hoy", "agenda", "my day", "mi dia", "plan", "planned", "planeado"],
   next: ["next", "upcoming", "proximo", "siguiente", "when is", "cuando", "pronto", "soon"],
   summary: ["summary", "resumen", "how many", "cuantas", "cuantos", "stats", "status", "estado", "numbers", "numeros"],
+  tasks: ["task", "tasks", "tarea", "tareas", "todo", "to do", "pending", "pendiente", "pendientes", "what do i have to do", "que me falta", "checklist", "deadline", "due"],
   newNote: ["note", "notes", "nota", "notas", "write", "escribir", "escribo", "create", "crear", "markdown", "pin", "fijar"],
   upload: ["upload", "file", "files", "archivo", "archivos", "subir", "document", "documento", "pdf", "attach", "adjuntar"],
   calendar: ["calendar", "calendario", "event", "events", "evento", "eventos", "date", "fecha", "ics", "exam", "examen"],
@@ -73,6 +79,7 @@ const ORDER: Exclude<Intent, "unknown">[] = [
   "today",
   "next",
   "summary",
+  "tasks",
   "calendar",
   "upload",
   "sync",
@@ -124,7 +131,7 @@ export function reply(intent: Intent, s: Snapshot, turn = 0): Reply {
   switch (intent) {
     case "greeting":
       return pick<Reply>([
-        { key: "assistant.greet1", vars: { notes: s.notes, files: s.files, today: s.todayEvents } },
+        { key: "assistant.greet1", vars: { notes: s.notes, files: s.files, today: s.todayEvents, tasksToday: s.tasksToday } },
         { key: "assistant.greet2" },
       ]);
     case "today":
@@ -139,7 +146,11 @@ export function reply(intent: Intent, s: Snapshot, turn = 0): Reply {
         ? { key: "assistant.next", vars: { next: s.nextEvent }, link: { to: "/calendar", label: "assistant.openCalendar" } }
         : { key: "assistant.nextNone", link: { to: "/calendar", label: "assistant.openCalendar" } };
     case "summary":
-      return { key: "assistant.summary", vars: { notes: s.notes, pinned: s.pinned, files: s.files, courses: s.courses } };
+      return { key: "assistant.summary", vars: { notes: s.notes, pinned: s.pinned, files: s.files, courses: s.courses, tasks: s.tasksOpen } };
+    case "tasks":
+      return s.tasksOpen === 0
+        ? { key: "assistant.tasksNone", link: { to: "/tasks", label: "assistant.openTasks" } }
+        : { key: "assistant.tasksSome", vars: { open: s.tasksOpen, today: s.tasksToday }, link: { to: "/tasks", label: "assistant.openTasks" } };
     case "newNote":
       return { key: "assistant.newNote", link: { to: "/notes", label: "assistant.openNotes" } };
     case "upload":
@@ -168,6 +179,7 @@ export function reply(intent: Intent, s: Snapshot, turn = 0): Reply {
 /** The shortcut buttons under the chat. Each one asks for an intent. */
 export const SHORTCUTS: { intent: Intent; label: Key }[] = [
   { intent: "today", label: "assistant.q.today" },
+  { intent: "tasks", label: "assistant.q.tasks" },
   { intent: "summary", label: "assistant.q.summary" },
   { intent: "newNote", label: "assistant.q.newNote" },
   { intent: "upload", label: "assistant.q.upload" },

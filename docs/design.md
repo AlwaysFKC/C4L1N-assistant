@@ -62,3 +62,9 @@ Times are epoch milliseconds. All-day events use local midnight to the end of th
   reliable than in a native app.
 - Concurrent edits to the same note keep the later one whole; there is no text-level merge.
 - Large files go through the browser. A size limit is enforced by the Supabase plan.
+
+## Repeating events
+
+- Repeats: daily, weekly, monthly, yearly, with an optional last day. A monthly event on the 31st falls on the last day of shorter months.
+- Editing or deleting a repeating event changes the whole series. Skipping a single day is not supported.
+- `.ics` import and export read `FREQ` and `UNTIL`. Rules with `BYDAY`, `COUNT` or an interval above 1 are imported as a single event, and the app says so.

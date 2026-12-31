@@ -42,6 +42,26 @@ describe("ics", () => {
     expect(parseIcs(ics)[0]!.title).toBe(title);
   });
 
+  it("round-trips repeat rules, with and without an end day", () => {
+    const start = new Date(2026, 2, 2, 8).getTime();
+    const until = new Date(2026, 5, 30).getTime();
+    for (const repeat of ["daily", "weekly", "monthly", "yearly"] as const) {
+      for (const repeatUntil of [null, until]) {
+        const [ev] = parseIcs(toIcs([{ id: "a", title: "Class", description: "", start, end: start + 3_600_000, allDay: false, repeat, repeatUntil }]));
+        expect([ev!.repeat, ev!.repeatUntil, ev!.unsupportedRepeat]).toEqual([repeat, repeatUntil, false]);
+      }
+    }
+    const day = new Date(2026, 2, 2).getTime();
+    const [allDay] = parseIcs(toIcs([{ id: "b", title: "Trip", description: "", start: day, end: nextDay(day), allDay: true, repeat: "weekly", repeatUntil: until }]));
+    expect([allDay!.repeat, allDay!.repeatUntil]).toEqual(["weekly", until]);
+  });
+
+  it("imports a rule it cannot represent as a single event and says so", () => {
+    const sample = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "DTSTART:20260601T120000Z", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE", "SUMMARY:Gym", "END:VEVENT", "END:VCALENDAR"].join("\n");
+    const [ev] = parseIcs(sample);
+    expect([ev!.repeat, ev!.unsupportedRepeat]).toEqual(["none", true]);
+  });
+
   it("reads a file written by another app", () => {
     const sample = [
       "BEGIN:VCALENDAR",

@@ -10,6 +10,8 @@ import { Icon, type IconName } from "./icons";
 import { FilesPage } from "./files/FilesPage";
 import { useCourses, useFolderCounts } from "./hooks";
 import { NotesPage } from "./notes/NotesPage";
+import { TasksPage } from "./tasks/TasksPage";
+import { TodayPage } from "./today/TodayPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import { ShareReceivedPage } from "./share/ShareReceivedPage";
 
@@ -29,7 +31,7 @@ function useSyncBinding() {
     // Realtime is a nudge only: any change triggers a normal sync, which does the merging.
     let nudge: ReturnType<typeof setTimeout> | undefined;
     const channel = supabase.channel("c4l1n-changes");
-    for (const table of ["courses", "notes", "events", "files"]) {
+    for (const table of ["courses", "notes", "events", "files", "tasks"]) {
       channel.on("postgres_changes", { event: "*", schema: "public", table }, () => {
         clearTimeout(nudge);
         nudge = setTimeout(() => void engine.syncNow(), 300);
@@ -45,7 +47,9 @@ function useSyncBinding() {
 }
 
 const NAV: { to: string; label: Key; icon: IconName }[] = [
+  { to: "/today", label: "nav.today", icon: "today" },
   { to: "/notes", label: "nav.notes", icon: "notes" },
+  { to: "/tasks", label: "nav.tasks", icon: "tasks" },
   { to: "/files", label: "nav.files", icon: "files" },
   { to: "/calendar", label: "nav.calendar", icon: "calendar" },
   { to: "/settings", label: "nav.settings", icon: "settings" },
@@ -119,13 +123,15 @@ export function App() {
       </nav>
       <main className="main">
         <Routes>
-          <Route path="/" element={<Navigate to="/notes" replace />} />
+          <Route path="/" element={<Navigate to="/today" replace />} />
+          <Route path="/today" element={<TodayPage />} />
+          <Route path="/tasks" element={<TasksPage />} />
           <Route path="/notes/*" element={<NotesPage />} />
           <Route path="/files" element={<FilesPage />} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/share-received" element={<ShareReceivedPage />} />
-          <Route path="*" element={<Navigate to="/notes" replace />} />
+          <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>
       </main>
       <Assistant />

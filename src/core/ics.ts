@@ -1,4 +1,5 @@
-import type { CalEvent } from "./types";
+import { nextDay, startOfDay } from "./dates";
+import type { CalEvent, Repeat } from "./types";
 
 /** The fields of an event that an .ics file can carry. */
 export interface IcsEvent {
@@ -8,6 +9,11 @@ export interface IcsEvent {
   start: number;
   end: number;
   allDay: boolean;
+  repeat: Repeat;
+  /** Last day of a repeating event (start of that day), or null. */
+  repeatUntil: number | null;
+  /** True when the file had a repeat rule that C4L1N cannot represent, so it was imported as a single event. */
+  unsupportedRepeat: boolean;
 }
 
 const pad = (n: number, w = 2) => String(n).padStart(w, "0");
@@ -60,7 +66,12 @@ function fold(line: string): string[] {
   return out;
 }
 
-export function toIcs(events: Pick<CalEvent, "id" | "title" | "description" | "start" | "end" | "allDay">[], now = Date.now()): string {
+const FREQ: Record<Exclude<Repeat, "none">, string> = { daily: "DAILY", weekly: "WEEKLY", monthly: "MONTHLY", yearly: "YEARLY" };
+
+export function toIcs(
+  events: (Pick<CalEvent, "id" | "title" | "description" | "start" | "end" | "allDay"> & { repeat?: Repeat; repeatUntil?: number | null })[],
+  now = Date.now(),
+): string {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//C4L1N//Calendar//EN", "CALSCALE:GREGORIAN"];
   for (const e of events) {
     lines.push("BEGIN:VEVENT", `UID:${e.id}`, `DTSTAMP:${formatUtc(now)}`);
@@ -68,6 +79,11 @@ export function toIcs(events: Pick<CalEvent, "id" | "title" | "description" | "s
       lines.push(`DTSTART;VALUE=DATE:${formatDate(e.start)}`, `DTEND;VALUE=DATE:${formatDate(e.end)}`);
     } else {
       lines.push(`DTSTART:${formatUtc(e.start)}`, `DTEND:${formatUtc(e.end)}`);
+    }
+    if (e.repeat && e.repeat !== "none") {
+      let rule = `RRULE:FREQ=${FREQ[e.repeat]}`;
+      if (e.repeatUntil != null) rule += e.allDay ? `;UNTIL=${formatDate(e.repeatUntil)}` : `;UNTIL=${formatUtc(nextDay(e.repeatUntil) - 1000)}`;
+      lines.push(rule);
     }
     lines.push(`SUMMARY:${escapeText(e.title)}`);
     if (e.description) lines.push(`DESCRIPTION:${escapeText(e.description)}`);
@@ -140,6 +156,7 @@ function build(f: Record<string, { params: string; value: string }>): IcsEvent |
     end = d.getTime();
   }
   if (end < start.ms) end = start.ms;
+  const rule = parseRule(f["RRULE"]?.value);
   return {
     uid: f["UID"]?.value ?? "",
     title: unescapeText(f["SUMMARY"]?.value ?? "").trim() || "Untitled event",
@@ -147,5 +164,28 @@ function build(f: Record<string, { params: string; value: string }>): IcsEvent |
     start: start.ms,
     end,
     allDay,
+    repeat: rule.repeat,
+    repeatUntil: rule.until,
+    unsupportedRepeat: rule.unsupported,
   };
+}
+
+/** Reads a simple repeat rule: FREQ with an optional UNTIL. Anything else is reported as unsupported. */
+function parseRule(value: string | undefined): { repeat: Repeat; until: number | null; unsupported: boolean } {
+  if (!value) return { repeat: "none", until: null, unsupported: false };
+  const parts = Object.fromEntries(
+    value.split(";").map((p) => {
+      const i = p.indexOf("=");
+      return [p.slice(0, i).toUpperCase(), p.slice(i + 1)];
+    }),
+  ) as Record<string, string>;
+  const freq = ({ DAILY: "daily", WEEKLY: "weekly", MONTHLY: "monthly", YEARLY: "yearly" } as Record<string, Repeat>)[parts["FREQ"] ?? ""];
+  const extra = Object.keys(parts).filter((k) => !["FREQ", "UNTIL", "WKST"].includes(k) && !(k === "INTERVAL" && parts[k] === "1"));
+  if (!freq || extra.length > 0) return { repeat: "none", until: null, unsupported: true };
+  let until: number | null = null;
+  if (parts["UNTIL"]) {
+    const v = parseValue(parts["UNTIL"]);
+    if (v) until = startOfDay(v.ms);
+  }
+  return { repeat: freq, until, unsupported: false };
 }

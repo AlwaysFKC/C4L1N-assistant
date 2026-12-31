@@ -1,7 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useRef, useState } from "react";
 import {
-  eventsOnDay,
   fromDateInput,
   fromLocalInput,
   monthGrid,
@@ -11,7 +10,8 @@ import {
   toLocalInput,
 } from "../../core/dates";
 import { parseIcs, toIcs } from "../../core/ics";
-import type { CalEvent } from "../../core/types";
+import { occurrencesOnDay } from "../../core/recurrence";
+import type { CalEvent, Repeat } from "../../core/types";
 import { useI18n, useT, type TFunction } from "../../i18n";
 import type { Key } from "../../i18n/en";
 import { useApp } from "../app-context";
@@ -22,13 +22,14 @@ export function weekdayNames(locale: string): string[] {
   return Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: "short" }));
 }
 
-function timeLabel(e: CalEvent, t: TFunction, locale: string): string {
+/** "9:00 AM - 10:00 AM" for one occurrence, or "All day". */
+export function timeLabel(e: Pick<CalEvent, "allDay" | "start" | "end">, t: TFunction, locale: string, o?: { start: number; end: number }): string {
   if (e.allDay) return t("cal.allDay");
   const fmt = (ms: number) => new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-  return `${fmt(e.start)} – ${fmt(e.end)}`;
+  return `${fmt(o?.start ?? e.start)} – ${fmt(o?.end ?? e.end)}`;
 }
 
-interface Draft {
+export interface Draft {
   id: string | null;
   title: string;
   description: string;
@@ -38,9 +39,14 @@ interface Draft {
   end: string;
   courseId: string;
   noteId: string;
+  repeat: Repeat;
+  /** date input value, or empty for no end */
+  until: string;
+  /** True when the saved event already had a repeat value, so "none" must be written explicitly. */
+  hadRepeat: boolean;
 }
 
-function newDraft(day: number): Draft {
+export function newDraft(day: number): Draft {
   const start = day + 9 * 3_600_000;
   return {
     id: null,
@@ -51,10 +57,13 @@ function newDraft(day: number): Draft {
     end: toLocalInput(start + 3_600_000),
     courseId: "",
     noteId: "",
+    repeat: "none",
+    until: "",
+    hadRepeat: false,
   };
 }
 
-function draftOf(e: CalEvent): Draft {
+export function draftOf(e: CalEvent): Draft {
   return {
     id: e.id,
     title: e.title,
@@ -64,6 +73,9 @@ function draftOf(e: CalEvent): Draft {
     end: e.allDay ? toDateInput(e.end - 1) : toLocalInput(e.end),
     courseId: e.courseId ?? "",
     noteId: e.noteId ?? "",
+    repeat: e.repeat ?? "none",
+    until: e.repeatUntil != null ? toDateInput(e.repeatUntil) : "",
+    hadRepeat: e.repeat !== undefined,
   };
 }
 
@@ -74,6 +86,10 @@ export function parseDraft(d: Draft): { ok: true; value: Omit<CalEvent, "id" | "
   const end = d.allDay ? nextDay(fromDateInput(d.end)) : fromLocalInput(d.end);
   if (Number.isNaN(start) || Number.isNaN(end)) return { ok: false, error: "cal.errDates" };
   if (end < start) return { ok: false, error: "cal.errOrder" };
+  const repeatUntil = d.repeat !== "none" && d.until ? fromDateInput(d.until) : null;
+  if (repeatUntil !== null && repeatUntil < startOfDay(start)) return { ok: false, error: "cal.errUntil" };
+  // A plain event leaves the repeat fields out, so it also syncs with a server that has no repeat columns yet.
+  const writeRepeat = d.repeat !== "none" || d.hadRepeat;
   return {
     ok: true,
     value: {
@@ -84,11 +100,12 @@ export function parseDraft(d: Draft): { ok: true; value: Omit<CalEvent, "id" | "
       allDay: d.allDay,
       courseId: d.courseId || null,
       noteId: d.noteId || null,
+      ...(writeRepeat ? { repeat: d.repeat, repeatUntil } : {}),
     },
   };
 }
 
-function EventDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+export function EventDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   const { db, store } = useApp();
   const t = useT();
   const courses = useCourses();
@@ -146,6 +163,22 @@ function EventDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) 
           {t("cal.end")}
           <input type={d.allDay ? "date" : "datetime-local"} value={d.end} onChange={(e) => set("end", e.target.value)} />
         </label>
+        <label>
+          {t("cal.repeat")}
+          <select value={d.repeat} onChange={(e) => set("repeat", e.target.value as Repeat)}>
+            {(["none", "daily", "weekly", "monthly", "yearly"] as const).map((r) => (
+              <option key={r} value={r}>
+                {t(`cal.repeat.${r}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {d.repeat !== "none" && (
+          <label>
+            {t("cal.until")}
+            <input type="date" value={d.until} onChange={(e) => set("until", e.target.value)} />
+          </label>
+        )}
         <label>
           {t("common.course")}
           <select value={d.courseId} onChange={(e) => set("courseId", e.target.value)}>
@@ -215,7 +248,15 @@ export function CalendarPage() {
   const first = grid[0]!;
   const last = nextDay(grid[41]!);
   const events = useLiveQuery(
-    () => db.events.filter((e) => e.deletedAt === null && e.start < last && Math.max(e.end, e.start) >= first).toArray(),
+    () =>
+      db.events
+        .filter(
+          (e) =>
+            e.deletedAt === null &&
+            e.start < last &&
+            ((e.repeat ?? "none") !== "none" ? e.repeatUntil == null || e.repeatUntil >= first : Math.max(e.end, e.start) >= first),
+        )
+        .toArray(),
     [db, first, last],
     [],
   );
@@ -249,14 +290,24 @@ export function CalendarPage() {
       const key = `${p.title}|${p.start}|${p.end}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      await store.create("events", { title: p.title, description: p.description, start: p.start, end: p.end, allDay: p.allDay, courseId: null, noteId: null });
+      await store.create("events", {
+        title: p.title,
+        description: p.description,
+        start: p.start,
+        end: p.end,
+        allDay: p.allDay,
+        courseId: null,
+        noteId: null,
+        ...(p.repeat !== "none" ? { repeat: p.repeat, repeatUntil: p.repeatUntil } : {}),
+      });
       added++;
     }
-    setNotice(t("cal.imported", { added, total: parsed.length }));
+    const lost = parsed.filter((p) => p.unsupportedRepeat).length;
+    setNotice(t("cal.imported", { added, total: parsed.length }) + (lost ? ` ${t("cal.importedRepeat", { n: lost })}` : ""));
   };
 
   const title = new Date(cursor.y, cursor.m, 1).toLocaleDateString(locale, { month: "long", year: "numeric" });
-  const agenda = eventsOnDay(events, selected);
+  const agenda = occurrencesOnDay(events, selected);
 
   return (
     <div className="calendar">
@@ -290,7 +341,7 @@ export function CalendarPage() {
           </div>
         ))}
         {grid.map((day) => {
-          const dayEvents = eventsOnDay(events, day);
+          const dayEvents = occurrencesOnDay(events, day);
           const cls = [
             "day",
             new Date(day).getMonth() !== cursor.m ? "other" : "",
@@ -303,8 +354,8 @@ export function CalendarPage() {
             <button key={day} className={cls} onClick={() => setSelected(day)} aria-label={new Date(day).toLocaleDateString(locale, { dateStyle: "full" })}>
               <span className="num">{new Date(day).getDate()}</span>
               <span className="dots">
-                {dayEvents.slice(0, 4).map((e) => (
-                  <i key={e.id} style={{ background: colorOf(e.courseId) }} />
+                {dayEvents.slice(0, 4).map((o) => (
+                  <i key={`${o.event.id}-${o.index}`} style={{ background: colorOf(o.event.courseId) }} />
                 ))}
               </span>
             </button>
@@ -332,14 +383,17 @@ export function CalendarPage() {
           />
         </div>
         <ul className="list">
-          {agenda.map((e) => (
-            <li key={e.id}>
-              <button className="row" onClick={() => setDraft(draftOf(e))}>
+          {agenda.map((o) => (
+            <li key={`${o.event.id}-${o.index}`}>
+              <button className="row" onClick={() => setDraft(draftOf(o.event))}>
                 <strong>
-                  <span className="swatch" style={{ background: colorOf(e.courseId) }} /> {e.title}
+                  <span className="swatch" style={{ background: colorOf(o.event.courseId) }} /> {o.event.title}
                 </strong>
-                <small>{timeLabel(e, t, locale)}</small>
-                {e.description && <small>{e.description}</small>}
+                <small>
+                  {timeLabel(o.event, t, locale, o)}
+                  {(o.event.repeat ?? "none") !== "none" ? ` · ${t(`cal.repeat.${o.event.repeat!}`)}` : ""}
+                </small>
+                {o.event.description && <small>{o.event.description}</small>}
               </button>
             </li>
           ))}

@@ -16,7 +16,7 @@ Code: `src/assistant/engine.ts` (pure, tested), `src/ui/assistant/` (panel and l
 
 ## Topics
 
-Greeting, today, next event, summary, writing notes, uploading files, calendar, sync, search,
+Greeting, today, next event, tasks, summary, writing notes, uploading files, calendar, sync, search,
 installing the app, backup, thanks, help. Anything else gets a short list of what it can do.
 
 ## Adding a topic

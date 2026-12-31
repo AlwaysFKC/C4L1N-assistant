@@ -11,12 +11,14 @@ const snap: Snapshot = {
   files: 2,
   courses: 4,
   todayEvents: 0,
+  tasksOpen: 0,
+  tasksToday: 0,
   nextEvent: null,
   signedIn: false,
   syncStatus: "Synced",
 };
 
-const ALL: Intent[] = ["greeting", "today", "next", "summary", "newNote", "upload", "calendar", "sync", "search", "install", "backup", "thanks", "help", "unknown"];
+const ALL: Intent[] = ["greeting", "today", "next", "summary", "tasks", "newNote", "upload", "calendar", "sync", "search", "install", "backup", "thanks", "help", "unknown"];
 
 describe("detectIntent", () => {
   const cases: [string, Intent][] = [
@@ -27,6 +29,8 @@ describe("detectIntent", () => {
     ["when is my next event", "next"],
     ["cuál es mi próximo evento", "next"],
     ["how many notes do I have", "summary"],
+    ["what are my tasks", "tasks"],
+    ["qué tareas tengo pendientes", "tasks"],
     ["cuántas notas tengo", "summary"],
     ["how do I write a note", "newNote"],
     ["cómo subo un archivo", "upload"],
@@ -70,7 +74,7 @@ describe("normalize", () => {
 
 describe("reply", () => {
   it("every reply uses keys that exist in both languages, with all placeholders filled", () => {
-    const withEvents: Snapshot = { ...snap, todayEvents: 2, nextEvent: "Exam, Tue 9:00", signedIn: true };
+    const withEvents: Snapshot = { ...snap, todayEvents: 2, tasksOpen: 5, tasksToday: 2, nextEvent: "Exam, Tue 9:00", signedIn: true };
     for (const s of [snap, withEvents]) {
       for (const intent of ALL) {
         for (const turn of [0, 1, 2]) {
@@ -97,6 +101,11 @@ describe("reply", () => {
     expect(reply("today", snap).key).toBe("assistant.todayNone");
     expect(reply("today", { ...snap, todayEvents: 1, nextEvent: "x" }).key).toBe("assistant.todayOne");
     expect(reply("today", { ...snap, todayEvents: 3, nextEvent: "x" }).key).toBe("assistant.todayMany");
+  });
+
+  it("answers about tasks differently with and without open ones", () => {
+    expect(reply("tasks", snap).key).toBe("assistant.tasksNone");
+    expect(reply("tasks", { ...snap, tasksOpen: 3, tasksToday: 1 }).key).toBe("assistant.tasksSome");
   });
 
   it("depends on the sign-in state for sync", () => {

@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { checklistProgress, toggleChecklistLine } from "../../core/checklist";
 import type { Course, Note } from "../../core/types";
 import { useI18n, useT } from "../../i18n";
 import { useApp } from "../app-context";
@@ -8,7 +9,7 @@ import { useSnapshot } from "../assistant/useSnapshot";
 import { useCourses, useFolderCounts } from "../hooks";
 
 // The Markdown renderer is large, so it loads only when a preview is opened.
-const Markdown = lazy(() => import("react-markdown"));
+const MarkdownView = lazy(() => import("./MarkdownView"));
 
 function preview(body: string): string {
   return body.replace(/[#*_`>\-\[\]]/g, "").replace(/\s+/g, " ").trim().slice(0, 140);
@@ -76,6 +77,17 @@ function NoteEditor({ note }: { note: Note }) {
         >
           {t("notes.pin")}
         </button>
+        <button
+          className="toggle"
+          onClick={() => {
+            const next = `${body}${body === "" || body.endsWith("\n") ? "" : "\n"}- [ ] `;
+            setBody(next);
+            queue({ body: next });
+            setShowPreview(false);
+          }}
+        >
+          {t("notes.checklist")}
+        </button>
         <button className="toggle" onClick={() => setShowPreview((v) => !v)} aria-pressed={showPreview}>
           {showPreview ? t("notes.edit") : t("notes.preview")}
         </button>
@@ -117,7 +129,14 @@ function NoteEditor({ note }: { note: Note }) {
       {showPreview ? (
         <div className="markdown">
           <Suspense fallback={<p>{t("common.loading")}</p>}>
-            <Markdown>{body || t("notes.previewEmpty")}</Markdown>
+            <MarkdownView
+              text={body || t("notes.previewEmpty")}
+              onToggle={(line) => {
+                const next = toggleChecklistLine(body, line);
+                setBody(next);
+                queue({ body: next });
+              }}
+            />
           </Suspense>
         </div>
       ) : (
@@ -139,6 +158,7 @@ function NoteCard({ note, course, pinned, onOpen }: { note: Note; course: Course
   const t = useT();
   const { locale } = useI18n();
   const style = course ? ({ "--tone": course.color } as CSSProperties) : undefined;
+  const progress = checklistProgress(note.body);
   return (
     <button className={pinned ? "note-card pinned" : "note-card"} style={style} onClick={onOpen}>
       <strong className="note-title">{note.title || t("notes.untitled")}</strong>
@@ -151,7 +171,14 @@ function NoteCard({ note, course, pinned, onOpen }: { note: Note; course: Course
             </span>
           ))}
         </span>
-        <time>{new Date(note.updatedAt).toLocaleDateString(locale, { day: "numeric", month: "short" })}</time>
+        <span className="foot-right">
+          {progress.total > 0 && (
+            <span className="progress" title={t("notes.checklist")}>
+              ☑ {t("notes.progress", progress)}
+            </span>
+          )}
+          <time>{new Date(note.updatedAt).toLocaleDateString(locale, { day: "numeric", month: "short" })}</time>
+        </span>
       </span>
     </button>
   );
