@@ -17,6 +17,10 @@
 - [x] Android share target (receive files and text); needs a test on a real phone
 - [x] Deploy configuration for Vercel (needs your account; see docs/deploy.md)
 
+## Also done
+- [x] Realtime nudges from Supabase (instant sync on other devices)
+- [x] Backup export and restore (JSON)
+
 ## Later
 - [ ] Direct phone-to-PC sync (`DirectAdapter`)
 - [ ] Reminders (web push, or Capacitor for native notifications)

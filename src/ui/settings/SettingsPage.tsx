@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { exportBackup, importBackup, parseBackup } from "../../core/backup";
 import { useApp, useSession, useSyncState } from "../app-context";
 import { useCourses } from "../hooks";
 
@@ -154,12 +155,63 @@ function Courses() {
   );
 }
 
+function Backup() {
+  const { db } = useApp();
+  const input = useRef<HTMLInputElement>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const save = async () => {
+    const backup = await exportBackup(db);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `c4l1n-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+
+  const restore = async (file: File) => {
+    try {
+      const changed = await importBackup(db, parseBackup(JSON.parse(await file.text())));
+      setMessage(`Restored ${changed} items.`);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  return (
+    <section className="card">
+      <h2>Backup</h2>
+      <p>Saves notes, events and file details. File contents are not included.</p>
+      <div className="dialog-bar">
+        <button onClick={() => void save()}>Export backup</button>
+        <button onClick={() => input.current?.click()}>Restore backup</button>
+        <input
+          ref={input}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void restore(f);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      {message && <p role="status">{message}</p>}
+    </section>
+  );
+}
+
 export function SettingsPage() {
   return (
     <div className="page settings">
       <Account />
       <SyncStatus />
       <Courses />
+      <Backup />
     </div>
   );
 }

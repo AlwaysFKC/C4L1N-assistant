@@ -121,3 +121,6 @@ create policy files_owner_update on storage.objects for update to authenticated
   using (bucket_id = 'files' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy files_owner_delete on storage.objects for delete to authenticated
   using (bucket_id = 'files' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Realtime: lets other devices hear about changes at once. The app then runs a normal sync.
+alter publication supabase_realtime add table public.courses, public.notes, public.events, public.files;

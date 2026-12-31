@@ -32,6 +32,17 @@ function NoteEditor({ note }: { note: Note }) {
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, 400);
   };
+  // Show edits that arrive from another device, unless this device has unsaved typing.
+  useEffect(() => {
+    if (pending.current) return;
+    setTitle(note.title);
+    setBody(note.body);
+    setTags((current) => {
+      const parsed = current.split(",").map((t) => t.trim()).filter(Boolean);
+      return parsed.join("\u0000") === note.tags.join("\u0000") ? current : note.tags.join(", ");
+    });
+  }, [note.updatedAt, note.title, note.body, note.tags]);
+
   // Save what is pending when leaving this note.
   useEffect(() => flush, []); // eslint-disable-line react-hooks/exhaustive-deps
 

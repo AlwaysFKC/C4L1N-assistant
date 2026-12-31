@@ -21,7 +21,21 @@ function useSyncBinding() {
     }
     engine.setAdapter(new SupabaseAdapter(supabase, userId));
     engine.start();
-    return () => engine.stop();
+    // Realtime is a nudge only: any change triggers a normal sync, which does the merging.
+    let nudge: ReturnType<typeof setTimeout> | undefined;
+    const channel = supabase.channel("c4l1n-changes");
+    for (const table of ["courses", "notes", "events", "files"]) {
+      channel.on("postgres_changes", { event: "*", schema: "public", table }, () => {
+        clearTimeout(nudge);
+        nudge = setTimeout(() => void engine.syncNow(), 300);
+      });
+    }
+    channel.subscribe();
+    return () => {
+      clearTimeout(nudge);
+      void supabase.removeChannel(channel);
+      engine.stop();
+    };
   }, [engine, supabase, userId]);
 }
 
