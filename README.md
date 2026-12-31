@@ -13,8 +13,8 @@ Early development. See [docs/roadmap.md](docs/roadmap.md) for what works and wha
 | Area | State |
 |---|---|
 | Local database, soft deletes, last-write-wins merge | done, tested |
-| Sync engine and Supabase adapter | done, tested against an in-memory server |
-| Supabase schema (tables, row level security, storage) | written, not yet applied |
+| Sync engine and Supabase adapter | done; tested in memory and between two real browsers against Supabase (`pnpm e2e:sync`) |
+| Supabase schema (tables, row level security, storage) | applied and verified |
 | Notes, files, calendar, settings UI | done, builds; not yet tested by hand on a phone |
 | Direct phone-to-PC sync | planned |
 
@@ -37,7 +37,8 @@ pnpm install
 pnpm dev          # http://localhost:5173
 pnpm test         # unit and property tests
 pnpm build
-pnpm e2e           # browser smoke test; run after build, needs Edge or Chrome
+pnpm e2e           # offline browser test; run after a build WITHOUT .env.local, needs Edge or Chrome
+pnpm e2e:sync      # two-device test against your Supabase project; run after a build WITH .env.local
 ```
 
 Without configuration the app runs in local-only mode. To enable sync, follow
