@@ -15,7 +15,7 @@ Early development. See [docs/roadmap.md](docs/roadmap.md) for what works and wha
 | Local database, soft deletes, last-write-wins merge | done, tested |
 | Sync engine and Supabase adapter | done, tested against an in-memory server |
 | Supabase schema (tables, row level security, storage) | written, not yet applied |
-| Notes, files, calendar UI | in progress |
+| Notes, files, calendar, settings UI | done, builds; not yet tested by hand on a phone |
 | Direct phone-to-PC sync | planned |
 
 ## Features

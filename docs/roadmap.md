@@ -8,12 +8,12 @@
 - [x] Supabase schema with row level security and file bucket
 
 ## Next
-- [ ] App shell and navigation
-- [ ] Notes: list, search, Markdown editor and preview
-- [ ] Files: upload, list, view, download
-- [ ] Calendar: month view, day agenda, events linked to notes
-- [ ] Courses and tags
-- [ ] Settings: account sign-in, sync status
+- [x] App shell and navigation
+- [x] Notes: list, search, Markdown editor and preview
+- [x] Files: upload, list, view, download
+- [x] Calendar: month view, day agenda, events linked to notes
+- [x] Courses and tags
+- [x] Settings: account sign-in, sync status
 - [ ] Android share target (receive files and text)
 - [ ] Deploy to Vercel or similar
 
