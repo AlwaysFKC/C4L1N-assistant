@@ -15,6 +15,7 @@ export class MemoryServer {
     notes: new Map(),
     events: new Map(),
     files: new Map(),
+    tasks: new Map(),
   };
   blobs = new Map<string, Blob>();
 }

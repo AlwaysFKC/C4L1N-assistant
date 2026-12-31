@@ -102,13 +102,20 @@ export class SyncEngine {
     this.running = true;
     this.set({ status: "syncing", error: null });
     try {
+      let firstError: unknown = null;
       do {
         this.again = false;
         for (const table of TABLE_NAMES) {
-          await this.pushTable(table);
-          await this.pullTable(table);
+          // One table failing (for example a table the server does not have yet) must not stop the others.
+          try {
+            await this.pushTable(table);
+            await this.pullTable(table);
+          } catch (e) {
+            firstError ??= e;
+          }
         }
       } while (this.again);
+      if (firstError) throw firstError;
       this.set({ status: "idle", lastSyncAt: Date.now() });
     } catch (e) {
       this.set({ status: "error", error: e instanceof Error ? e.message : String(e) });

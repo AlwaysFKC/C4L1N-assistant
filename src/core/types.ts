@@ -24,6 +24,8 @@ export interface Note extends SyncMeta {
   pinned: boolean;
 }
 
+export type Repeat = "none" | "daily" | "weekly" | "monthly" | "yearly";
+
 export interface CalEvent extends SyncMeta {
   title: string;
   description: string;
@@ -32,6 +34,21 @@ export interface CalEvent extends SyncMeta {
   /** Epoch milliseconds. For all-day events, the end of the last day. */
   end: number;
   allDay: boolean;
+  courseId: string | null;
+  noteId: string | null;
+  /** How the event repeats. Missing means it does not (older events have no value). */
+  repeat?: Repeat;
+  /** Last day a repeating event can occur (epoch ms, start of that day), or null for no end. */
+  repeatUntil?: number | null;
+}
+
+export interface Task extends SyncMeta {
+  title: string;
+  done: boolean;
+  /** When it was completed (epoch ms), or null. */
+  doneAt: number | null;
+  /** Due day as the start of that day (epoch ms), or null for no date. */
+  due: number | null;
   courseId: string | null;
   noteId: string | null;
 }
@@ -51,10 +68,11 @@ export interface Tables {
   notes: Note;
   events: CalEvent;
   files: FileRecord;
+  tasks: Task;
 }
 
 export type TableName = keyof Tables;
-export const TABLE_NAMES: readonly TableName[] = ["courses", "notes", "events", "files"];
+export const TABLE_NAMES: readonly TableName[] = ["courses", "notes", "events", "files", "tasks"];
 
 /** A record as stored on this device: the synced fields plus a local dirty flag. */
 export type Local<T> = T & { dirty: 0 | 1 };

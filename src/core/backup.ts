@@ -37,8 +37,11 @@ export function parseBackup(value: unknown): Backup {
   if (b.app !== "c4l1n" || b.version !== 1 || typeof b.tables !== "object" || b.tables === null) {
     throw new Error("This is not a C4L1N backup, or it is from a newer version.");
   }
+  const tables = b.tables as Record<string, unknown>;
   for (const name of TABLE_NAMES) {
-    const rows = (b.tables as Record<string, unknown>)[name];
+    // Backups made before tasks existed have no "tasks" list.
+    if (tables[name] === undefined && name === "tasks") tables[name] = [];
+    const rows = tables[name];
     if (!Array.isArray(rows) || !rows.every(isRow)) throw new Error(`The backup has invalid data in "${name}".`);
   }
   return b as Backup;

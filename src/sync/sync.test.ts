@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { C4Db } from "../core/db";
 import { compareVersion, resolve } from "../core/merge";
 import { Store } from "../core/store";
-import type { Note, SyncMeta } from "../core/types";
+import type { Note, SyncMeta, TableName, Tables } from "../core/types";
 import { SyncEngine } from "./engine";
 import { MemoryAdapter, MemoryServer } from "./memory";
 
@@ -87,6 +87,43 @@ describe("sync", () => {
 
     expect((await phone.db.notes.get(note.id))?.body).toBe("from pc");
     expect((await pc.db.notes.get(note.id))?.body).toBe("from pc");
+  });
+
+  it("keeps syncing the other tables when one table fails", async () => {
+    const server = new MemoryServer();
+    const clock = { t: 1000 };
+    const phone = device(server, "phone", clock);
+    const pc = device(server, "pc", clock);
+    // A server that does not have the tasks table yet.
+    class NoTasks extends MemoryAdapter {
+      override async push<K extends TableName>(table: K, rows: Tables[K][]): Promise<void> {
+        if (table === "tasks") throw new Error("relation tasks does not exist");
+        return super.push(table, rows);
+      }
+    }
+    const engine = new SyncEngine(phone.store, new NoTasks(server));
+    const note = await phone.store.create("notes", { title: "still syncs", body: "", courseId: null, tags: [], pinned: false });
+    await phone.store.create("tasks", { title: "t", done: false, doneAt: null, due: null, courseId: null, noteId: null });
+    await engine.syncNow();
+    expect(engine.state.status).toBe("error");
+    await pc.engine.syncNow();
+    expect((await pc.db.notes.get(note.id))?.title).toBe("still syncs");
+  });
+
+  it("syncs tasks between devices", async () => {
+    const server = new MemoryServer();
+    const clock = { t: 1000 };
+    const phone = device(server, "phone", clock);
+    const pc = device(server, "pc", clock);
+    const task = await phone.store.create("tasks", { title: "read ch. 3", done: false, doneAt: null, due: 5000, courseId: null, noteId: null });
+    await phone.engine.syncNow();
+    await pc.engine.syncNow();
+    clock.t = 2000;
+    await pc.store.update("tasks", task.id, { done: true, doneAt: 2000 });
+    await pc.engine.syncNow();
+    await phone.engine.syncNow();
+    const seen = await phone.db.tasks.get(task.id);
+    expect([seen?.done, seen?.doneAt, seen?.due]).toEqual([true, 2000, 5000]);
   });
 
   it("propagates deletes", async () => {

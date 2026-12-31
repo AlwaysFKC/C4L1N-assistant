@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { Course, CalEvent, FileRecord, Local, Note, TableName, Tables } from "./types";
+import type { Course, CalEvent, FileRecord, Local, Note, TableName, Tables, Task } from "./types";
 
 export interface BlobRow {
   id: string;
@@ -16,6 +16,7 @@ export class C4Db extends Dexie {
   notes!: Table<Local<Note>, string>;
   events!: Table<Local<CalEvent>, string>;
   files!: Table<Local<FileRecord>, string>;
+  tasks!: Table<Local<Task>, string>;
   /** File contents cached on this device. Never synced as rows. */
   blobs!: Table<BlobRow, string>;
   /** Small key/value store: sync cursors, device id. */
@@ -30,6 +31,10 @@ export class C4Db extends Dexie {
       files: "id, updatedAt, dirty, deletedAt, courseId, noteId",
       blobs: "id",
       meta: "key",
+    });
+    // Version 2 adds tasks. Existing data is kept.
+    this.version(2).stores({
+      tasks: "id, updatedAt, dirty, deletedAt, due, done",
     });
   }
 

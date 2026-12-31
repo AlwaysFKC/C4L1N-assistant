@@ -82,6 +82,18 @@ export class Store {
     if (changed) this.notify();
   }
 
+  /** Brings back a soft-deleted record. Files cannot be restored because their contents are removed. */
+  async restore<K extends Exclude<TableName, "files">>(table: K, id: string): Promise<void> {
+    const t = this.db.rows(table);
+    const changed = await this.db.transaction("rw", t, async () => {
+      const prev = await t.get(id);
+      if (!prev || prev.deletedAt === null) return false;
+      await t.put({ ...prev, deletedAt: null, updatedAt: this.stamp(prev.updatedAt), deviceId: this.deviceId, dirty: 1 } as never);
+      return true;
+    });
+    if (changed) this.notify();
+  }
+
   /** Saves a file on this device. The sync engine uploads it later. */
   async addFile(
     file: Blob,

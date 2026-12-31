@@ -38,6 +38,28 @@ describe("backup", () => {
     expect((await a.db.notes.get(note.id))?.title).toBe("v2");
   });
 
+  it("accepts a backup made before tasks existed", () => {
+    const old = { app: "c4l1n", version: 1, exportedAt: 0, tables: { courses: [], notes: [], events: [], files: [] } };
+    expect(parseBackup(old).tables.tasks).toEqual([]);
+  });
+
+  it("restores a deleted note and a deleted task, and ignores live ones", async () => {
+    const a = make();
+    const note = await a.store.create("notes", { title: "n", body: "", courseId: null, tags: [], pinned: false });
+    const task = await a.store.create("tasks", { title: "t", done: false, doneAt: null, due: null, courseId: null, noteId: null });
+    await a.store.remove("notes", note.id);
+    await a.store.remove("tasks", task.id);
+    a.clock.t = 9000;
+    await a.store.restore("notes", note.id);
+    await a.store.restore("tasks", task.id);
+    const n = await a.db.notes.get(note.id);
+    expect([n?.deletedAt, n?.dirty, n?.updatedAt]).toEqual([null, 1, 9000]);
+    expect((await a.db.tasks.get(task.id))?.deletedAt).toBeNull();
+    const before = (await a.db.notes.get(note.id))!.updatedAt;
+    await a.store.restore("notes", note.id);
+    expect((await a.db.notes.get(note.id))!.updatedAt).toBe(before);
+  });
+
   it("rejects files that are not backups", () => {
     expect(() => parseBackup(null)).toThrow();
     expect(() => parseBackup({ app: "other" })).toThrow(/not a C4L1N backup/);
