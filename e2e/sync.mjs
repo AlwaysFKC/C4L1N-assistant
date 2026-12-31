@@ -8,15 +8,17 @@ import { spawn } from "node:child_process";
 import { chromium } from "playwright-core";
 
 const PORT = 4174;
-const BASE = `http://localhost:${PORT}`;
+// Set E2E_BASE_URL to test a deployed copy instead of a local preview server.
+const REMOTE = process.env.E2E_BASE_URL?.replace(/\/$/, "");
+const BASE = REMOTE ?? `http://localhost:${PORT}`;
 const channel = process.env.E2E_CHANNEL ?? "msedge";
 const email = `c4l1n.e2e.${Date.now()}@example.com`;
 const password = "E2e-test-pass-12345";
 const WAIT = 45_000; // a pull happens at most every 30 s, usually much sooner
 
-const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", String(PORT), "--strictPort"], {
-  stdio: "ignore",
-});
+const server = REMOTE
+  ? null
+  : spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
 
 async function waitForServer() {
   for (let i = 0; i < 50; i++) {
@@ -149,7 +151,7 @@ try {
 
   await browser.close();
 } finally {
-  server.kill();
+  server?.kill();
 }
 
 if (failures) {

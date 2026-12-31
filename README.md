@@ -6,6 +6,8 @@ C4L1N is a **local-first PWA**: it works offline, keeps its data on each device,
 private cloud server (Supabase). A direct phone-to-PC mode is planned and the code is already
 structured for it.
 
+Live: https://c4l1n-assistant.vercel.app
+
 ## Status
 
 Early development. See [docs/roadmap.md](docs/roadmap.md) for what works and what is next.

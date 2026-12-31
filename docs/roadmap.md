@@ -15,7 +15,7 @@
 - [x] Courses and tags
 - [x] Settings: account sign-in, sync status
 - [x] Android share target (receive files and text); needs a test on a real phone
-- [x] Deploy configuration for Vercel (needs your account; see docs/deploy.md)
+- [x] Deployed on Vercel: https://c4l1n-assistant.vercel.app
 
 ## Also done
 - [x] Realtime nudges from Supabase (instant sync on other devices)

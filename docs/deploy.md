@@ -24,3 +24,8 @@ to `index.html`.
 - Chrome DevTools, Application tab: the manifest has no errors, and the service worker is active.
 - Airplane mode: the app still opens and notes can be created.
 - Share a file from another Android app and choose C4L1N: it appears in Files.
+
+## Checking a deployed copy
+
+- `node e2e/check-deploy.mjs <url>` checks pages, manifest, icons, service worker and that no secret key is in the bundle.
+- `E2E_BASE_URL=<url> pnpm e2e:sync` runs the two-device sync test against the deployed site.
