@@ -112,6 +112,16 @@ try {
     await page.getByRole("button", { name: "Cancel" }).click();
   });
 
+  await step("exports .ics and re-imports it without duplicates", async () => {
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Export .ics" }).click(),
+    ]);
+    const path = await download.path();
+    await page.locator('input[accept=".ics,text/calendar"]').setInputFiles(path);
+    await page.getByText("Imported 0 of 1 events.").waitFor();
+  });
+
   await step("shows local-only status", async () => {
     await page.getByText("Local only").first().waitFor();
   });

@@ -20,6 +20,8 @@ export interface PullResult<T> {
  */
 export interface SyncAdapter {
   readonly name: string;
+  /** Identifies the remote and account, for example "supabase:<user id>". Pull cursors are stored per id. */
+  readonly id: string;
   pull<K extends TableName>(table: K, cursor: string | null): Promise<PullResult<Tables[K]>>;
   push<K extends TableName>(table: K, rows: Tables[K][]): Promise<void>;
   putBlob(path: string, blob: Blob): Promise<void>;

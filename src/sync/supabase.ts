@@ -30,12 +30,15 @@ export function fromWire<T>(row: Record<string, unknown>): T {
 
 export class SupabaseAdapter implements SyncAdapter {
   readonly name = "supabase";
+  readonly id: string;
 
   constructor(
     private readonly client: SupabaseClient,
     private readonly userId: string,
     private readonly pageSize = 500,
-  ) {}
+  ) {
+    this.id = `supabase:${userId}`;
+  }
 
   async pull<K extends TableName>(table: K, cursor: string | null): Promise<PullResult<Tables[K]>> {
     let q = this.client

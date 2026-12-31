@@ -21,6 +21,7 @@ export class MemoryServer {
 
 export class MemoryAdapter implements SyncAdapter {
   readonly name = "memory";
+  readonly id = "memory";
   constructor(
     private readonly server: MemoryServer,
     private readonly pageSize = 50,

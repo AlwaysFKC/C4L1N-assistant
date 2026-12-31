@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   eventsOnDay,
   fromDateInput,
@@ -10,6 +10,7 @@ import {
   toDateInput,
   toLocalInput,
 } from "../../core/dates";
+import { parseIcs, toIcs } from "../../core/ics";
 import type { CalEvent } from "../../core/types";
 import { useApp } from "../app-context";
 import { useCourses } from "../hooks";
@@ -190,7 +191,9 @@ function EventDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) 
 }
 
 export function CalendarPage() {
-  const { db } = useApp();
+  const { db, store } = useApp();
+  const icsInput = useRef<HTMLInputElement>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const today = startOfDay(Date.now());
   const [cursor, setCursor] = useState(() => {
     const d = new Date();
@@ -216,6 +219,33 @@ export function CalendarPage() {
       return { y: d.getFullYear(), m: d.getMonth() };
     });
 
+  const exportIcs = async () => {
+    const all = await db.events.filter((e) => e.deletedAt === null).toArray();
+    const url = URL.createObjectURL(new Blob([toIcs(all)], { type: "text/calendar" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "c4l1n-calendar.ics";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+
+  const importIcs = async (file: File) => {
+    const parsed = parseIcs(await file.text());
+    const existing = await db.events.filter((e) => e.deletedAt === null).toArray();
+    const seen = new Set(existing.map((e) => `${e.title}|${e.start}|${e.end}`));
+    let added = 0;
+    for (const p of parsed) {
+      const key = `${p.title}|${p.start}|${p.end}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      await store.create("events", { title: p.title, description: p.description, start: p.start, end: p.end, allDay: p.allDay, courseId: null, noteId: null });
+      added++;
+    }
+    setNotice(`Imported ${added} of ${parsed.length} events.`);
+  };
+
   const title = new Date(cursor.y, cursor.m, 1).toLocaleDateString([], { month: "long", year: "numeric" });
   const agenda = eventsOnDay(events, selected);
 
@@ -239,6 +269,11 @@ export function CalendarPage() {
           →
         </button>
       </div>
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
       <div className="month" role="grid">
         {WEEKDAYS.map((w) => (
           <div key={w} className="weekday" role="columnheader">
@@ -270,9 +305,22 @@ export function CalendarPage() {
       <section className="agenda">
         <div className="toolbar">
           <h3 className="grow">{new Date(selected).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</h3>
+          <button onClick={() => icsInput.current?.click()}>Import .ics</button>
+          <button onClick={() => void exportIcs()}>Export .ics</button>
           <button className="primary" onClick={() => setDraft(newDraft(selected))}>
             Add event
           </button>
+          <input
+            ref={icsInput}
+            type="file"
+            accept=".ics,text/calendar"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void importIcs(f);
+              e.target.value = "";
+            }}
+          />
         </div>
         <ul className="list">
           {agenda.map((e) => (

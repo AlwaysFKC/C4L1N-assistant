@@ -24,6 +24,8 @@ and a 30 s timer. Overlapping triggers collapse into one extra run.
 
 ## Cursor
 
+Cursors are stored per adapter id (for example `supabase:<user id>`), so signing in with another account starts from zero.
+
 The server sets `server_updated_at` on every write. The pull cursor is that timestamp. Because a
 row can commit slightly after a later one, the final page of each pull moves the cursor back 5 s.
 Re-reading rows is harmless since merging is idempotent.

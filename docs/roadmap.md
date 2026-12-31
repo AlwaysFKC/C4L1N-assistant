@@ -15,12 +15,12 @@
 - [x] Courses and tags
 - [x] Settings: account sign-in, sync status
 - [x] Android share target (receive files and text); needs a test on a real phone
-- [ ] Deploy to Vercel or similar
+- [x] Deploy configuration for Vercel (needs your account; see docs/deploy.md)
 
 ## Later
 - [ ] Direct phone-to-PC sync (`DirectAdapter`)
 - [ ] Reminders (web push, or Capacitor for native notifications)
-- [ ] `.ics` import and export
+- [x] `.ics` import and export
 - [ ] End-to-end encryption
 - [ ] Spanish translation
 - [ ] Choose a license

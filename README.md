@@ -22,7 +22,7 @@ Early development. See [docs/roadmap.md](docs/roadmap.md) for what works and wha
 
 - Notes in Markdown, organized by course and tag. Notes made on the phone show up on the PC.
 - Upload text files, documents and class notes. View them in the app and download them again.
-- Calendar with events and dates, linked to notes and courses.
+- Calendar with events and dates, linked to notes and courses. Import and export .ics files.
 - Works offline. Changes sync when the connection returns.
 - Installable on Android (Chrome) and Windows (Edge/Chrome). Share files to C4L1N from the Android share sheet.
 - Runs without an account in local-only mode; sign in to sync.
@@ -47,6 +47,8 @@ Without configuration the app runs in local-only mode. To enable sync, follow
 - [Design](docs/design.md): architecture, data model, decisions.
 - [Sync](docs/sync.md): how merging works and how to add a new transport.
 - [Supabase setup](docs/supabase-setup.md): create the project and apply the schema.
+- [Deploying](docs/deploy.md)
+- [Direct sync plan](docs/direct-sync.md)
 - [Roadmap](docs/roadmap.md)
 
 ## Project layout

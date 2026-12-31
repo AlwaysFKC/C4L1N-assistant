@@ -162,7 +162,7 @@ export class SyncEngine {
     if (!adapter) return;
     const { db } = this.store;
     const t = db.rows(table);
-    const cursorKey = `cursor:${table}`;
+    const cursorKey = `cursor:${adapter.id}:${table}`;
     let cursor = (await db.meta.get(cursorKey))?.value ?? null;
     for (;;) {
       const res = await adapter.pull(table, cursor);
