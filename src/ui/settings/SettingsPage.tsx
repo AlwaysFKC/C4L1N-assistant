@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { exportBackup, importBackup, parseBackup } from "../../core/backup";
+import { LOCALES, useI18n, useT } from "../../i18n";
 import { useApp, useSession, useSyncState } from "../app-context";
 import { useCourses } from "../hooks";
 
@@ -7,6 +8,7 @@ const COLORS = ["#38bdf8", "#34d399", "#fbbf24", "#f87171", "#a78bfa", "#f472b6"
 
 function Account() {
   const { supabase } = useApp();
+  const t = useT();
   const { session, ready } = useSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -16,15 +18,12 @@ function Account() {
   if (!supabase) {
     return (
       <section className="card">
-        <h2>Sync</h2>
-        <p>
-          Sync is not set up. The app works fully on this device. To sync with your other devices, follow{" "}
-          <code>docs/supabase-setup.md</code>.
-        </p>
+        <h2>{t("settings.syncOffTitle")}</h2>
+        <p>{t("settings.syncOff")}</p>
       </section>
     );
   }
-  if (!ready) return <section className="card">Loading…</section>;
+  if (!ready) return <section className="card">{t("common.loading")}</section>;
 
   const run = async (kind: "in" | "up") => {
     setBusy(true);
@@ -35,24 +34,22 @@ function Account() {
         : await supabase.auth.signUp({ email, password });
     setBusy(false);
     if (res.error) setMessage(res.error.message);
-    else if (kind === "up" && !res.data.session) setMessage("Check your email to confirm the account, then sign in.");
+    else if (kind === "up" && !res.data.session) setMessage(t("settings.confirmEmail"));
   };
 
   if (session) {
     return (
       <section className="card">
-        <h2>Account</h2>
-        <p>
-          Signed in as <strong>{session.user.email}</strong>
-        </p>
-        <button onClick={() => void supabase.auth.signOut()}>Sign out</button>
+        <h2>{t("settings.account")}</h2>
+        <p>{t("settings.signedInAs", { email: session.user.email ?? "" })}</p>
+        <button onClick={() => void supabase.auth.signOut()}>{t("settings.signOut")}</button>
       </section>
     );
   }
 
   return (
     <section className="card">
-      <h2>Sign in to sync</h2>
+      <h2>{t("settings.signInTitle")}</h2>
       <form
         className="form"
         onSubmit={(e) => {
@@ -61,11 +58,11 @@ function Account() {
         }}
       >
         <label>
-          Email
+          {t("settings.email")}
           <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </label>
         <label>
-          Password
+          {t("settings.password")}
           <input
             type="password"
             autoComplete="current-password"
@@ -78,10 +75,10 @@ function Account() {
         {message && <p className="error">{message}</p>}
         <div className="dialog-bar">
           <button type="submit" className="primary" disabled={busy}>
-            Sign in
+            {t("settings.signIn")}
           </button>
           <button type="button" disabled={busy || !email || password.length < 8} onClick={() => void run("up")}>
-            Create account
+            {t("settings.createAccount")}
           </button>
         </div>
       </form>
@@ -92,16 +89,18 @@ function Account() {
 function SyncStatus() {
   const { engine } = useApp();
   const s = useSyncState();
+  const t = useT();
+  const { locale } = useI18n();
   if (s.status === "local-only") return null;
   return (
     <section className="card">
-      <h2>Sync status</h2>
+      <h2>{t("settings.syncStatus")}</h2>
       <p>
-        {s.status === "error" ? <span className="error">{s.error}</span> : s.status}
-        {s.lastSyncAt ? ` · last sync ${new Date(s.lastSyncAt).toLocaleTimeString()}` : ""}
+        {s.status === "error" ? <span className="error">{s.error}</span> : t(`sync.${s.status}`)}
+        {s.lastSyncAt ? ` · ${t("settings.lastSync", { time: new Date(s.lastSyncAt).toLocaleTimeString(locale) })}` : ""}
       </p>
       <button onClick={() => void engine.syncNow()} disabled={s.status === "syncing"}>
-        Sync now
+        {t("settings.syncNow")}
       </button>
     </section>
   );
@@ -109,32 +108,33 @@ function SyncStatus() {
 
 function Courses() {
   const { store } = useApp();
+  const t = useT();
   const courses = useCourses();
   const [name, setName] = useState("");
   return (
     <section className="card">
-      <h2>Courses</h2>
+      <h2>{t("settings.courses")}</h2>
       <ul className="list">
         {courses.map((c) => (
           <li key={c.id} className="file-row">
             <input
               type="color"
-              aria-label={`Color of ${c.name}`}
+              aria-label={t("settings.courseColor", { name: c.name })}
               value={c.color}
               onChange={(e) => void store.update("courses", c.id, { color: e.target.value })}
             />
             <input
               className="grow"
-              aria-label="Course name"
+              aria-label={t("settings.courseName")}
               defaultValue={c.name}
               onBlur={(e) => e.target.value.trim() && e.target.value !== c.name && void store.update("courses", c.id, { name: e.target.value.trim() })}
             />
-            <button className="danger" onClick={() => confirm(`Delete course ${c.name}?`) && void store.remove("courses", c.id)}>
-              Delete
+            <button className="danger" onClick={() => confirm(t("settings.confirmDeleteCourse", { name: c.name })) && void store.remove("courses", c.id)}>
+              {t("common.delete")}
             </button>
           </li>
         ))}
-        {courses.length === 0 && <li className="empty">No courses yet.</li>}
+        {courses.length === 0 && <li className="empty">{t("settings.noCourses")}</li>}
       </ul>
       <form
         className="toolbar"
@@ -146,9 +146,9 @@ function Courses() {
           setName("");
         }}
       >
-        <input className="grow" placeholder="New course" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="grow" placeholder={t("settings.newCourse")} value={name} onChange={(e) => setName(e.target.value)} />
         <button type="submit" className="primary">
-          Add
+          {t("common.add")}
         </button>
       </form>
     </section>
@@ -157,6 +157,7 @@ function Courses() {
 
 function Backup() {
   const { db } = useApp();
+  const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -175,7 +176,7 @@ function Backup() {
   const restore = async (file: File) => {
     try {
       const changed = await importBackup(db, parseBackup(JSON.parse(await file.text())));
-      setMessage(`Restored ${changed} items.`);
+      setMessage(t("settings.restored", { n: changed }));
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));
     }
@@ -183,11 +184,11 @@ function Backup() {
 
   return (
     <section className="card">
-      <h2>Backup</h2>
-      <p>Saves notes, events and file details. File contents are not included.</p>
+      <h2>{t("settings.backup")}</h2>
+      <p>{t("settings.backupHelp")}</p>
       <div className="dialog-bar">
-        <button onClick={() => void save()}>Export backup</button>
-        <button onClick={() => input.current?.click()}>Restore backup</button>
+        <button onClick={() => void save()}>{t("settings.exportBackup")}</button>
+        <button onClick={() => input.current?.click()}>{t("settings.restoreBackup")}</button>
         <input
           ref={input}
           type="file"
@@ -205,9 +206,26 @@ function Backup() {
   );
 }
 
+function Language() {
+  const { locale, setLocale, t } = useI18n();
+  return (
+    <section className="card">
+      <h2>{t("settings.language")}</h2>
+      <select aria-label={t("settings.language")} value={locale} onChange={(e) => setLocale(e.target.value as typeof locale)}>
+        {LOCALES.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.label}
+          </option>
+        ))}
+      </select>
+    </section>
+  );
+}
+
 export function SettingsPage() {
   return (
     <div className="page settings">
+      <Language />
       <Account />
       <SyncStatus />
       <Courses />

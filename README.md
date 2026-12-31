@@ -25,6 +25,7 @@ Early development. See [docs/roadmap.md](docs/roadmap.md) for what works and wha
 - Calendar with events and dates, linked to notes and courses. Import and export .ics files.
 - Works offline. Changes sync when the connection returns.
 - Installable on Android (Chrome) and Windows (Edge/Chrome). Share files to C4L1N from the Android share sheet.
+- English and Spanish. Follows the browser language; change it in Settings.
 - Runs without an account in local-only mode; sign in to sync.
 
 ## Quick start
@@ -57,6 +58,7 @@ Without configuration the app runs in local-only mode. To enable sync, follow
 src/core/      data model, local database, store, merge rule
 src/sync/      sync engine, adapter interface, Supabase and in-memory adapters
 src/ui/        React screens and components
+src/i18n/      English and Spanish strings (add a language by adding a file next to es.ts)
 supabase/      SQL migrations
 docs/          design and setup guides
 ```

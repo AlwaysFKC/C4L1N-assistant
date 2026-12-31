@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FileRecord } from "../../core/types";
+import { useT } from "../../i18n";
 import { useApp } from "../app-context";
 import { useCourses } from "../hooks";
 
@@ -35,6 +36,7 @@ function download(blob: Blob, name: string) {
 
 function Viewer({ file, onClose }: { file: FileRecord; onClose: () => void }) {
   const { engine } = useApp();
+  const t = useT();
   const [state, setState] = useState<
     { s: "loading" } | { s: "error"; msg: string } | { s: "ready"; blob: Blob; url: string; text: string | null }
   >({ s: "loading" });
@@ -48,7 +50,7 @@ function Viewer({ file, onClose }: { file: FileRecord; onClose: () => void }) {
       .then(async (blob) => {
         if (!alive) return;
         if (!blob) {
-          setState({ s: "error", msg: "This file is not on this device and cannot be downloaded right now." });
+          setState({ s: "error", msg: t("files.unavailable") });
           return;
         }
         const text = kind === "text" ? await blob.text() : null;
@@ -60,7 +62,7 @@ function Viewer({ file, onClose }: { file: FileRecord; onClose: () => void }) {
       alive = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [engine, file.id, kind]);
+  }, [engine, file.id, kind, t]);
 
   return (
     <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-label={file.name}>
@@ -70,18 +72,18 @@ function Viewer({ file, onClose }: { file: FileRecord; onClose: () => void }) {
           <span className="grow" />
           {state.s === "ready" && (
             <button className="primary" onClick={() => download(state.blob, file.name)}>
-              Download
+              {t("common.download")}
             </button>
           )}
-          <button onClick={onClose}>Close</button>
+          <button onClick={onClose}>{t("common.close")}</button>
         </div>
         <div className="dialog-body">
-          {state.s === "loading" && <p>Loading…</p>}
+          {state.s === "loading" && <p>{t("common.loading")}</p>}
           {state.s === "error" && <p className="error">{state.msg}</p>}
           {state.s === "ready" && kind === "image" && <img src={state.url} alt={file.name} className="preview-img" />}
           {state.s === "ready" && kind === "pdf" && <iframe src={state.url} title={file.name} className="preview-frame" />}
           {state.s === "ready" && kind === "text" && <pre className="preview-text">{state.text}</pre>}
-          {state.s === "ready" && kind === "other" && <p>No preview for this type of file. Use Download to open it.</p>}
+          {state.s === "ready" && kind === "other" && <p>{t("files.noPreview")}</p>}
         </div>
       </div>
     </div>
@@ -90,6 +92,7 @@ function Viewer({ file, onClose }: { file: FileRecord; onClose: () => void }) {
 
 export function FilesPage() {
   const { db, store, engine } = useApp();
+  const t = useT();
   const courses = useCourses();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -112,7 +115,7 @@ export function FilesPage() {
   const add = async (list: FileList | File[]) => {
     const items = Array.from(list);
     for (const f of items) await store.addFile(f, f.name, { courseId: courseId || null });
-    if (items.length > 0) setMessage(`Added ${items.length} ${items.length === 1 ? "file" : "files"}.`);
+    if (items.length > 0) setMessage(items.length === 1 ? t("files.addedOne") : t("files.addedMany", { n: items.length }));
   };
 
   return (
@@ -130,9 +133,9 @@ export function FilesPage() {
       }}
     >
       <div className="toolbar">
-        <input type="search" placeholder="Search files" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search files" />
-        <select value={courseId} onChange={(e) => setCourseId(e.target.value)} aria-label="Course">
-          <option value="">All courses</option>
+        <input type="search" placeholder={t("files.search")} value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t("files.search")} />
+        <select value={courseId} onChange={(e) => setCourseId(e.target.value)} aria-label={t("common.course")}>
+          <option value="">{t("common.allCourses")}</option>
           {courses.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -140,7 +143,7 @@ export function FilesPage() {
           ))}
         </select>
         <button className="primary" onClick={() => input.current?.click()}>
-          Upload
+          {t("files.upload")}
         </button>
         <input
           ref={input}
@@ -165,16 +168,16 @@ export function FilesPage() {
               <strong className="truncate">{f.name}</strong>
               <small>
                 {formatSize(f.size)} · {new Date(f.updatedAt).toLocaleDateString()}
-                {f.dirty ? " · waiting to sync" : ""}
-                {!cached.has(f.id) ? " · in the cloud" : ""}
+                {f.dirty ? ` · ${t("files.waiting")}` : ""}
+                {!cached.has(f.id) ? ` · ${t("files.inCloud")}` : ""}
               </small>
             </button>
             <button
-              aria-label={`Download ${f.name}`}
+              aria-label={t("files.downloadFile", { name: f.name })}
               onClick={() =>
                 void engine
                   .getFileBlob(f.id)
-                  .then((b) => (b ? download(b, f.name) : setMessage("Not available offline.")))
+                  .then((b) => (b ? download(b, f.name) : setMessage(t("files.notAvailable"))))
                   .catch((e: unknown) => setMessage(e instanceof Error ? e.message : String(e)))
               }
             >
@@ -182,14 +185,14 @@ export function FilesPage() {
             </button>
             <button
               className="danger"
-              aria-label={`Delete ${f.name}`}
-              onClick={() => confirm(`Delete ${f.name}?`) && void store.remove("files", f.id)}
+              aria-label={t("files.deleteFile", { name: f.name })}
+              onClick={() => confirm(t("files.confirmDelete", { name: f.name })) && void store.remove("files", f.id)}
             >
               🗑
             </button>
           </li>
         ))}
-        {shown.length === 0 && <li className="empty">No files. Upload or drop files here.</li>}
+        {shown.length === 0 && <li className="empty">{t("files.empty")}</li>}
       </ul>
       {open && <Viewer file={open} onClose={() => setOpen(null)} />}
     </div>

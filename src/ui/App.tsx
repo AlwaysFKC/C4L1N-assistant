@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { useT } from "../i18n";
+import type { Key } from "../i18n/en";
 import { SupabaseAdapter } from "../sync/supabase";
 import { useApp, useSession, useSyncState } from "./app-context";
 import { CalendarPage } from "./calendar/CalendarPage";
@@ -39,40 +41,34 @@ function useSyncBinding() {
   }, [engine, supabase, userId]);
 }
 
-const LABEL: Record<string, string> = {
-  "local-only": "Local only",
-  idle: "Synced",
-  syncing: "Syncing…",
-  offline: "Offline",
-  error: "Sync error",
-};
-
 function SyncBadge() {
   const s = useSyncState();
+  const t = useT();
   return (
     <span className={`badge badge-${s.status}`} title={s.error ?? undefined}>
-      {LABEL[s.status]}
+      {t(`sync.${s.status}`)}
     </span>
   );
 }
 
-const NAV = [
-  { to: "/notes", label: "Notes", icon: "📝" },
-  { to: "/files", label: "Files", icon: "📁" },
-  { to: "/calendar", label: "Calendar", icon: "📅" },
-  { to: "/settings", label: "Settings", icon: "⚙️" },
+const NAV: { to: string; label: Key; icon: string }[] = [
+  { to: "/notes", label: "nav.notes", icon: "📝" },
+  { to: "/files", label: "nav.files", icon: "📁" },
+  { to: "/calendar", label: "nav.calendar", icon: "📅" },
+  { to: "/settings", label: "nav.settings", icon: "⚙️" },
 ];
 
 export function App() {
   useSyncBinding();
+  const t = useT();
   return (
     <div className="shell">
-      <nav className="nav" aria-label="Main">
+      <nav className="nav" aria-label={t("nav.main")}>
         <div className="brand">C4L1N</div>
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}>
             <span aria-hidden="true">{n.icon}</span>
-            <span>{n.label}</span>
+            <span>{t(n.label)}</span>
           </NavLink>
         ))}
         <div className="nav-spacer" />

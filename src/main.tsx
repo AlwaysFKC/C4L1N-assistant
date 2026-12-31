@@ -5,6 +5,7 @@ import { C4Db, getDeviceId } from "./core/db";
 import { Store } from "./core/store";
 import { SyncEngine } from "./sync/engine";
 import { createSupabase } from "./sync/supabase";
+import { I18nProvider } from "./i18n";
 import { App } from "./ui/App";
 import { AppProvider } from "./ui/app-context";
 import "./ui/styles.css";
@@ -18,9 +19,11 @@ async function boot() {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <AppProvider services={{ db, store, engine, supabase }}>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <I18nProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </I18nProvider>
       </AppProvider>
     </StrictMode>,
   );

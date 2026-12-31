@@ -26,5 +26,5 @@
 - [ ] Reminders (web push, or Capacitor for native notifications)
 - [x] `.ics` import and export
 - [ ] End-to-end encryption
-- [ ] Spanish translation
+- [x] Spanish translation (language picker in Settings; follows the browser language by default)
 - [ ] Choose a license

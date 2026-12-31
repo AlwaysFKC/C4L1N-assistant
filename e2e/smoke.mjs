@@ -40,7 +40,7 @@ async function step(name, fn) {
 try {
   await waitForServer();
   const browser = await chromium.launch({ channel });
-  const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, acceptDownloads: true });
+  const context = await browser.newContext({ locale: "en-US", viewport: { width: 1200, height: 800 }, acceptDownloads: true });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -83,6 +83,8 @@ try {
 
   await step("uploads a text file, previews it and downloads it", async () => {
     await page.getByRole("link", { name: /Files/ }).click();
+    // Wait for the Files page: the previous page may still have its own file input mounted.
+    await page.getByLabel("Search files").waitFor();
     await page.locator('input[type="file"]').setInputFiles({
       name: "class-notes.txt",
       mimeType: "text/plain",
@@ -127,6 +129,25 @@ try {
 
   await step("shows local-only status", async () => {
     await page.getByText("Local only").first().waitFor();
+  });
+
+  await step("exports and restores a backup", async () => {
+    await page.getByRole("link", { name: /Settings/ }).click();
+    await page.getByRole("button", { name: "Export backup" }).waitFor();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Export backup" }).click(),
+    ]);
+    await page.locator('input[accept="application/json,.json"]').setInputFiles(await download.path());
+    await page.getByText("Restored 0 items.").waitFor();
+  });
+
+  await step("switches the language to Spanish and back", async () => {
+    await page.getByLabel("Language").selectOption("es");
+    await page.getByRole("link", { name: /Notas/ }).waitFor();
+    await page.getByRole("heading", { name: "Idioma" }).waitFor();
+    await page.getByLabel("Idioma").selectOption("en");
+    await page.getByRole("link", { name: /Notes/ }).waitFor();
   });
 
   await step("uses the bottom bar on a phone-sized screen", async () => {

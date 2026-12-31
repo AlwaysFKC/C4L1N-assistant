@@ -1,10 +1,13 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, useMemo, useRef, useState } from "react";
-import Markdown from "react-markdown";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { Note } from "../../core/types";
+import { useT } from "../../i18n";
 import { useApp } from "../app-context";
 import { useCourses } from "../hooks";
+
+// The Markdown renderer is large, so it loads only when a preview is opened.
+const Markdown = lazy(() => import("react-markdown"));
 
 function preview(body: string): string {
   return body.replace(/[#*_`>\-\[\]]/g, "").replace(/\s+/g, " ").trim().slice(0, 90);
@@ -12,6 +15,7 @@ function preview(body: string): string {
 
 function NoteEditor({ note }: { note: Note }) {
   const { store } = useApp();
+  const t = useT();
   const courses = useCourses();
   const navigate = useNavigate();
   const [title, setTitle] = useState(note.title);
@@ -50,14 +54,14 @@ function NoteEditor({ note }: { note: Note }) {
     <div className="editor">
       <div className="editor-bar">
         <button className="link back" onClick={() => navigate("/notes")}>
-          ← Notes
+          {t("notes.back")}
         </button>
         <select
-          aria-label="Course"
+          aria-label={t("common.course")}
           value={note.courseId ?? ""}
           onChange={(e) => void store.update("notes", note.id, { courseId: e.target.value || null })}
         >
-          <option value="">No course</option>
+          <option value="">{t("notes.noCourse")}</option>
           {courses.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -69,26 +73,26 @@ function NoteEditor({ note }: { note: Note }) {
           onClick={() => void store.update("notes", note.id, { pinned: !note.pinned })}
           aria-pressed={note.pinned}
         >
-          Pin
+          {t("notes.pin")}
         </button>
         <button className="toggle" onClick={() => setShowPreview((v) => !v)} aria-pressed={showPreview}>
-          {showPreview ? "Edit" : "Preview"}
+          {showPreview ? t("notes.edit") : t("notes.preview")}
         </button>
         <button
           className="danger"
           onClick={() => {
-            if (!confirm("Delete this note?")) return;
+            if (!confirm(t("notes.confirmDelete"))) return;
             pending.current = null;
             clearTimeout(timer.current);
             void store.remove("notes", note.id).then(() => navigate("/notes"));
           }}
         >
-          Delete
+          {t("common.delete")}
         </button>
       </div>
       <input
         className="title-input"
-        placeholder="Title"
+        placeholder={t("notes.titlePlaceholder")}
         value={title}
         onChange={(e) => {
           setTitle(e.target.value);
@@ -97,7 +101,7 @@ function NoteEditor({ note }: { note: Note }) {
       />
       <input
         className="tags-input"
-        placeholder="Tags, separated by commas"
+        placeholder={t("notes.tagsPlaceholder")}
         value={tags}
         onChange={(e) => {
           setTags(e.target.value);
@@ -111,12 +115,14 @@ function NoteEditor({ note }: { note: Note }) {
       />
       {showPreview ? (
         <div className="markdown">
-          <Markdown>{body || "*Nothing here yet.*"}</Markdown>
+          <Suspense fallback={<p>{t("common.loading")}</p>}>
+            <Markdown>{body || t("notes.previewEmpty")}</Markdown>
+          </Suspense>
         </div>
       ) : (
         <textarea
           className="body-input"
-          placeholder="Write in Markdown…"
+          placeholder={t("notes.bodyPlaceholder")}
           value={body}
           onChange={(e) => {
             setBody(e.target.value);
@@ -130,6 +136,7 @@ function NoteEditor({ note }: { note: Note }) {
 
 export function NotesPage() {
   const { db, store } = useApp();
+  const t = useT();
   const { "*": selectedId } = useParams();
   const navigate = useNavigate();
   const courses = useCourses();
@@ -175,13 +182,13 @@ export function NotesPage() {
         <div className="toolbar">
           <input
             type="search"
-            placeholder="Search notes"
+            placeholder={t("notes.search")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search notes"
+            aria-label={t("notes.search")}
           />
-          <select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} aria-label="Filter by course">
-            <option value="">All courses</option>
+          <select value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} aria-label={t("notes.filterByCourse")}>
+            <option value="">{t("common.allCourses")}</option>
             {courses.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -189,7 +196,7 @@ export function NotesPage() {
             ))}
           </select>
           <button className="primary" onClick={() => void create()}>
-            New
+            {t("notes.new")}
           </button>
         </div>
         <ul className="list">
@@ -198,17 +205,17 @@ export function NotesPage() {
               <button className={n.id === selectedId ? "row active" : "row"} onClick={() => navigate(`/notes/${n.id}`)}>
                 <strong>
                   {n.pinned ? "📌 " : ""}
-                  {n.title || "Untitled"}
+                  {n.title || t("notes.untitled")}
                 </strong>
-                <small>{preview(n.body) || "No content"}</small>
+                <small>{preview(n.body) || t("notes.noContent")}</small>
               </button>
             </li>
           ))}
-          {shown.length === 0 && <li className="empty">No notes yet. Tap New to write one.</li>}
+          {shown.length === 0 && <li className="empty">{t("notes.empty")}</li>}
         </ul>
       </section>
       <section className="detail-pane">
-        {editing ? <NoteEditor key={editing.id} note={editing} /> : <div className="empty">Select or create a note.</div>}
+        {editing ? <NoteEditor key={editing.id} note={editing} /> : <div className="empty">{t("notes.select")}</div>}
       </section>
     </div>
   );
